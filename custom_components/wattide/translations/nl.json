@@ -1,0 +1,276 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Je huis",
+        "description": "Je meters haalt Wattide uit het energiedashboard, en je locatie uit de instellingen van Home Assistant.",
+        "data": {
+          "kwp": "Vermogen van de panelen",
+          "tilt": "Helling (0 is plat)",
+          "azimuth": "Richting (180 is zuid, 270 is west)",
+          "inverter_max_w": "Maximum van de omvormer, als dat lager is dan je panelen",
+          "heat_pump": "Warmtepomp",
+          "boiler": "Elektrische boiler",
+          "phone": "Telefoon voor meldingen"
+        }
+      },
+      "reconfigure": {
+        "title": "Je huis",
+        "data": {
+          "inverter_max_w": "Maximum van de omvormer, als dat lager is dan je panelen",
+          "heat_pump": "Warmtepomp",
+          "boiler": "Elektrische boiler",
+          "phone": "Telefoon voor meldingen"
+        }
+      }
+    },
+    "error": {
+      "same_meter": "Kies voor elk apparaat een andere meter."
+    },
+    "abort": {
+      "already_configured": "Wattide is al ingesteld.",
+      "home_assistant_dashboard": "Stel eerst in het energiedashboard de meters voor afname en teruglevering in.",
+      "home_assistant_battery": "Wattide kan nog niet rekenen met een thuisbatterij.",
+      "reconfigure_successful": "Aangepast."
+    }
+  },
+  "config_subentries": {
+    "appliance": {
+      "entry_type": "Apparaat",
+      "initiate_flow": {
+        "user": "Apparaat toevoegen",
+        "reconfigure": "Apparaat aanpassen"
+      },
+      "error": {
+        "free_hours": "Vul bij gratis stroom beide tijden in."
+      },
+      "abort": {
+        "reconfigure_successful": "Aangepast."
+      },
+      "step": {
+        "user": {
+          "title": "Apparaat",
+          "data": {
+            "name": "Naam",
+            "kind": "Soort",
+            "duration_min": "Duur",
+            "energy_kwh": "Verbruik per beurt",
+            "earliest_start": "Niet starten voor",
+            "ready_by": "Klaar om",
+            "free_from": "Gratis stroom vanaf",
+            "free_until": "Gratis stroom tot",
+            "after": "Komt na",
+            "notify": "Melding als het tijd is"
+          }
+        }
+      }
+    },
+    "panels": {
+      "entry_type": "Zonnepanelen",
+      "initiate_flow": {
+        "user": "Panelen toevoegen",
+        "reconfigure": "Panelen aanpassen"
+      },
+      "abort": {
+        "reconfigure_successful": "Aangepast."
+      },
+      "step": {
+        "user": {
+          "title": "Zonnepanelen",
+          "data": {
+            "kwp": "Vermogen van de panelen",
+            "tilt": "Helling (0 is plat)",
+            "azimuth": "Richting (180 is zuid, 270 is west)"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "panels_required": {
+      "message": "Voeg eerst zonnepanelen toe."
+    },
+    "home_assistant_dashboard": {
+      "message": "Stel eerst in het energiedashboard de meters voor afname en teruglevering in."
+    },
+    "home_assistant_battery": {
+      "message": "Wattide kan nog niet rekenen met een thuisbatterij."
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "washing_machine": "Wasmachine",
+        "dryer": "Droger",
+        "dishwasher": "Vaatwasser",
+        "other": "Anders"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "solar_tomorrow": {
+        "name": "Zon morgen"
+      },
+      "use_tomorrow": {
+        "name": "Verbruik morgen"
+      },
+      "heat_pump_tomorrow": {
+        "name": "Warmtepomp morgen"
+      },
+      "boiler_tomorrow": {
+        "name": "Boiler morgen"
+      },
+      "solar_error": {
+        "name": "Fout voorspelling zon",
+        "state_attributes": {
+          "days": {
+            "name": "Dagen vergeleken"
+          },
+          "measured_kwh": {
+            "name": "Gemeten per dag (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Fout van 'zoals de dag ervoor' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Grens (kWh)"
+          },
+          "good": {
+            "name": "Goed genoeg"
+          }
+        }
+      },
+      "use_error": {
+        "name": "Fout voorspelling verbruik",
+        "state_attributes": {
+          "days": {
+            "name": "Dagen vergeleken"
+          },
+          "measured_kwh": {
+            "name": "Gemeten per dag (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Fout van 'zoals de dag ervoor' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Grens (kWh)"
+          },
+          "good": {
+            "name": "Goed genoeg"
+          }
+        }
+      },
+      "heat_pump_error": {
+        "name": "Fout voorspelling warmtepomp",
+        "state_attributes": {
+          "days": {
+            "name": "Dagen vergeleken"
+          },
+          "measured_kwh": {
+            "name": "Gemeten per dag (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Fout van 'zoals de dag ervoor' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Grens (kWh)"
+          },
+          "good": {
+            "name": "Goed genoeg"
+          }
+        }
+      },
+      "boiler_error": {
+        "name": "Fout voorspelling boiler",
+        "state_attributes": {
+          "days": {
+            "name": "Dagen vergeleken"
+          },
+          "measured_kwh": {
+            "name": "Gemeten per dag (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Fout van 'zoals de dag ervoor' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Grens (kWh)"
+          },
+          "good": {
+            "name": "Goed genoeg"
+          }
+        }
+      },
+      "start_today": {
+        "name": "Vandaag starten",
+        "state_attributes": {
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "more_solar": "Dan is er de meeste zon",
+              "free_hours": "Dan is de stroom gratis",
+              "start_now": "Nu is het beste moment",
+              "before_next": "Dan kan het volgende apparaat op tijd",
+              "low_solar": "Weinig zon, het tijdstip maakt weinig uit",
+              "no_window": "Past niet meer tussen de ingestelde tijden",
+              "running": "Is nu bezig",
+              "unknown_sun": "Nog niet bekend hoeveel zon er komt"
+            }
+          },
+          "latest_start": {
+            "name": "Uiterlijk starten"
+          },
+          "ready": {
+            "name": "Klaar"
+          },
+          "solar_share": {
+            "name": "Deel van de zon (%)"
+          },
+          "paid_kwh": {
+            "name": "Van het net (kWh)"
+          }
+        }
+      },
+      "start_tomorrow": {
+        "name": "Morgen starten",
+        "state_attributes": {
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "more_solar": "Dan is er de meeste zon",
+              "free_hours": "Dan is de stroom gratis",
+              "start_now": "Nu is het beste moment",
+              "before_next": "Dan kan het volgende apparaat op tijd",
+              "low_solar": "Weinig zon, het tijdstip maakt weinig uit",
+              "no_window": "Past niet meer tussen de ingestelde tijden",
+              "running": "Is nu bezig",
+              "unknown_sun": "Nog niet bekend hoeveel zon er komt"
+            }
+          },
+          "latest_start": {
+            "name": "Uiterlijk starten"
+          },
+          "ready": {
+            "name": "Klaar"
+          },
+          "solar_share": {
+            "name": "Deel van de zon (%)"
+          },
+          "paid_kwh": {
+            "name": "Van het net (kWh)"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "start_now": {
+        "name": "Nu aanzetten"
+      }
+    },
+    "button": {
+      "started": {
+        "name": "Gestart"
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+# A dashboard to start with, for Home Assistant in Dutch. Change the names of the appliances to yours.
+# Settings > Dashboards > Add, then Edit > three dots > Raw configuration editor.
+views:
+  - title: Wattide
+    type: sections
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Wanneer aanzetten
+          - type: entities
+            title: Wasmachine
+            entities:
+              - entity: sensor.wasmachine_vandaag_starten
+                name: Vandaag
+                format: time
+              - type: attribute
+                entity: sensor.wasmachine_vandaag_starten
+                attribute: reason
+                name: Waarom
+              - entity: sensor.wasmachine_morgen_starten
+                name: Morgen
+                format: time
+              - type: attribute
+                entity: sensor.wasmachine_morgen_starten
+                attribute: reason
+                name: Waarom
+              - entity: button.wasmachine_gestart
+                name: Ik heb hem aangezet
+      - type: grid
+        cards:
+          - type: heading
+            heading: Morgen verwacht
+          - type: tile
+            entity: sensor.wattide_zon_morgen
+            name: Zon
+          - type: tile
+            entity: sensor.wattide_verbruik_morgen
+            name: Verbruik
+          - type: tile
+            entity: sensor.wattide_warmtepomp_morgen
+            name: Warmtepomp
+          - type: tile
+            entity: sensor.wattide_boiler_morgen
+            name: Boiler

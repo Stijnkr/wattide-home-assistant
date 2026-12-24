@@ -1,0 +1,276 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Your home",
+        "description": "Wattide takes your meters from the energy dashboard, and your location from the settings of Home Assistant.",
+        "data": {
+          "kwp": "Peak power of the panels",
+          "tilt": "Tilt (0 is flat)",
+          "azimuth": "Direction (180 is south, 270 is west)",
+          "inverter_max_w": "Maximum of the inverter, if lower than your panels",
+          "heat_pump": "Heat pump",
+          "boiler": "Electric boiler",
+          "phone": "Phone for messages"
+        }
+      },
+      "reconfigure": {
+        "title": "Your home",
+        "data": {
+          "inverter_max_w": "Maximum of the inverter, if lower than your panels",
+          "heat_pump": "Heat pump",
+          "boiler": "Electric boiler",
+          "phone": "Phone for messages"
+        }
+      }
+    },
+    "error": {
+      "same_meter": "Choose a different meter for each device."
+    },
+    "abort": {
+      "already_configured": "Wattide is already set up.",
+      "home_assistant_dashboard": "First choose the meters for consumption and return in the energy dashboard.",
+      "home_assistant_battery": "Wattide can't handle a home battery yet.",
+      "reconfigure_successful": "Changed."
+    }
+  },
+  "config_subentries": {
+    "appliance": {
+      "entry_type": "Appliance",
+      "initiate_flow": {
+        "user": "Add appliance",
+        "reconfigure": "Change appliance"
+      },
+      "error": {
+        "free_hours": "Fill in both times of the free power."
+      },
+      "abort": {
+        "reconfigure_successful": "Changed."
+      },
+      "step": {
+        "user": {
+          "title": "Appliance",
+          "data": {
+            "name": "Name",
+            "kind": "Kind",
+            "duration_min": "Duration",
+            "energy_kwh": "Energy per run",
+            "earliest_start": "Not before",
+            "ready_by": "Ready by",
+            "free_from": "Free power from",
+            "free_until": "Free power until",
+            "after": "Comes after",
+            "notify": "Message when it's time"
+          }
+        }
+      }
+    },
+    "panels": {
+      "entry_type": "Solar panels",
+      "initiate_flow": {
+        "user": "Add panels",
+        "reconfigure": "Change panels"
+      },
+      "abort": {
+        "reconfigure_successful": "Changed."
+      },
+      "step": {
+        "user": {
+          "title": "Solar panels",
+          "data": {
+            "kwp": "Peak power of the panels",
+            "tilt": "Tilt (0 is flat)",
+            "azimuth": "Direction (180 is south, 270 is west)"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "panels_required": {
+      "message": "Add solar panels first."
+    },
+    "home_assistant_dashboard": {
+      "message": "First choose the meters for consumption and return in the energy dashboard."
+    },
+    "home_assistant_battery": {
+      "message": "Wattide can't handle a home battery yet."
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "washing_machine": "Washing machine",
+        "dryer": "Dryer",
+        "dishwasher": "Dishwasher",
+        "other": "Other"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "solar_tomorrow": {
+        "name": "Solar tomorrow"
+      },
+      "use_tomorrow": {
+        "name": "Use tomorrow"
+      },
+      "heat_pump_tomorrow": {
+        "name": "Heat pump tomorrow"
+      },
+      "boiler_tomorrow": {
+        "name": "Boiler tomorrow"
+      },
+      "solar_error": {
+        "name": "Forecast error solar",
+        "state_attributes": {
+          "days": {
+            "name": "Days compared"
+          },
+          "measured_kwh": {
+            "name": "Measured per day (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Error of 'like the day before' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Limit (kWh)"
+          },
+          "good": {
+            "name": "Good enough"
+          }
+        }
+      },
+      "use_error": {
+        "name": "Forecast error use",
+        "state_attributes": {
+          "days": {
+            "name": "Days compared"
+          },
+          "measured_kwh": {
+            "name": "Measured per day (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Error of 'like the day before' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Limit (kWh)"
+          },
+          "good": {
+            "name": "Good enough"
+          }
+        }
+      },
+      "heat_pump_error": {
+        "name": "Forecast error heat pump",
+        "state_attributes": {
+          "days": {
+            "name": "Days compared"
+          },
+          "measured_kwh": {
+            "name": "Measured per day (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Error of 'like the day before' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Limit (kWh)"
+          },
+          "good": {
+            "name": "Good enough"
+          }
+        }
+      },
+      "boiler_error": {
+        "name": "Forecast error boiler",
+        "state_attributes": {
+          "days": {
+            "name": "Days compared"
+          },
+          "measured_kwh": {
+            "name": "Measured per day (kWh)"
+          },
+          "day_before_error_kwh": {
+            "name": "Error of 'like the day before' (kWh)"
+          },
+          "limit_kwh": {
+            "name": "Limit (kWh)"
+          },
+          "good": {
+            "name": "Good enough"
+          }
+        }
+      },
+      "start_today": {
+        "name": "Start today",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "more_solar": "Most sun at that time",
+              "free_hours": "Power is free then",
+              "start_now": "Now is the best time",
+              "before_next": "So the next appliance is on time",
+              "low_solar": "Little sun, the time hardly matters",
+              "no_window": "Doesn't fit between the allowed times",
+              "running": "Running now",
+              "unknown_sun": "Not known yet how much sun there will be"
+            }
+          },
+          "latest_start": {
+            "name": "Latest start"
+          },
+          "ready": {
+            "name": "Ready"
+          },
+          "solar_share": {
+            "name": "Share from the sun (%)"
+          },
+          "paid_kwh": {
+            "name": "From the grid (kWh)"
+          }
+        }
+      },
+      "start_tomorrow": {
+        "name": "Start tomorrow",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "more_solar": "Most sun at that time",
+              "free_hours": "Power is free then",
+              "start_now": "Now is the best time",
+              "before_next": "So the next appliance is on time",
+              "low_solar": "Little sun, the time hardly matters",
+              "no_window": "Doesn't fit between the allowed times",
+              "running": "Running now",
+              "unknown_sun": "Not known yet how much sun there will be"
+            }
+          },
+          "latest_start": {
+            "name": "Latest start"
+          },
+          "ready": {
+            "name": "Ready"
+          },
+          "solar_share": {
+            "name": "Share from the sun (%)"
+          },
+          "paid_kwh": {
+            "name": "From the grid (kWh)"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "start_now": {
+        "name": "Turn on now"
+      }
+    },
+    "button": {
+      "started": {
+        "name": "Started"
+      }
+    }
+  }
+}
