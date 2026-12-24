@@ -18,7 +18,8 @@ from .entity import ApplianceEntity, HomeEntity, add_appliances
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
     coordinator: WattideCoordinator = entry.runtime_data
-    kinds = ["solar", "use", *(kind for kind in DEVICES if entry.data.get(kind))]
+    solar = ["solar"] if coordinator.panels else []
+    kinds = [*solar, "use", *(kind for kind in DEVICES if entry.data.get(kind))]
     async_add_entities(
         sensor(coordinator, kind) for sensor in (TomorrowSensor, ErrorSensor) for kind in kinds
     )
@@ -46,6 +47,8 @@ class TomorrowSensor(EnergySensor):
         found = self.coordinator.data.forecast
         if self._kind == "solar" and found.source == "none":
             return None
+        if self._kind == "use" and not found.use_learned:
+            return None  # a guess until there are readings of a few days
         series = {"solar": found.solar, "use": found.use, **found.parts}.get(self._kind)
         if series is None:  # still learning
             return None
@@ -105,7 +108,9 @@ class StartSensor(ApplianceEntity, SensorEntity):
     def extra_state_attributes(self) -> dict:
         advice = self._advice
         if advice is None:
-            return {"reason": "unknown_sun"}
+            data = self.coordinator.data
+            no_prices = self.coordinator.market and data.prices is None
+            return {"reason": "unknown_price" if no_prices else "unknown_sun"}
         found: dict = {"reason": advice.reason}
         if advice.running:
             found["ready"] = _iso(advice.running[1])
@@ -116,6 +121,11 @@ class StartSensor(ApplianceEntity, SensorEntity):
                 "solar_share": round(advice.best.solar_share * 100),
                 "paid_kwh": round(advice.best.paid_kwh, 2),
             }
+            if advice.saves is not None and not self.coordinator.data.battery:
+                found["cost"] = round(advice.best.cost, 2)
+                found["saves"] = round(advice.saves, 2)
+            if until := self.coordinator.data.prices_until:
+                found["price_known"] = advice.best.end <= until
         return found
 
 

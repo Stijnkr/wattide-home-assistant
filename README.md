@@ -1,14 +1,21 @@
 # Wattide voor Home Assistant
 
-Wattide vertelt wanneer je de wasmachine, droger of vaatwasser het best aanzet, zodat je je eigen zonnestroom gebruikt en zo min mogelijk teruglevert. Je krijgt per apparaat de beste starttijd voor vandaag en morgen. Wattide geeft advies en schakelt niets.
+Wattide vertelt wanneer je de wasmachine, droger of vaatwasser het best aanzet, zodat je je eigen zonnestroom of de goedkoopste uren gebruikt. Je krijgt per apparaat de beste starttijd voor vandaag en morgen. Wattide geeft advies en schakelt niets.
 
 Dit is een eerste versie.
 
 ## Wat je nodig hebt
 
 - Home Assistant 2026.10.4 of nieuwer. Getest met 2026.10.4 en 2026.12.3.
-- Een ingesteld energiedashboard, met meters voor afname van het net, teruglevering en zonnepanelen.
-- Geen thuisbatterij in dat dashboard: daar kan Wattide nog niet mee rekenen.
+- Een ingesteld energiedashboard, met een meter voor afname van het net. Heb je zonnepanelen of een thuisbatterij, dan ook de meters voor teruglevering, opwek en batterij.
+
+## Wat heb je eraan?
+
+- **Zonnepanelen**: Salderen stopt op 1 januari 2027. Stroom die je zelf gebruikt is daarna meer waard dan stroom die je teruglevert.
+- **Dynamisch contract**: Wattide haalt de beursprijzen zelf op en kiest de goedkope uren, samen met je eigen zon. Dat werkt alleen met Nederlandse prijzen.
+- **Dag- en nachttarief**: Wattide rekent met je daluren en het weekend. Op feestdagen rekent het met het normale tarief.
+- **Vaste prijs zonder zonnepanelen en zonder gratis uren**: het tijdstip maakt dan niet uit, en dat zegt Wattide ook.
+- **Thuisbatterij**: Wattide houdt je batterij en je verbruik uit elkaar, maar plant de batterij niet. Je ziet geen bedragen, omdat die dan te hoog zouden zijn.
 
 ## Installeren
 
@@ -22,8 +29,8 @@ Zonder HACS: zet de map `custom_components/wattide` in de map `custom_components
 
 ## Instellen
 
-1. Kies **Instellingen > Apparaten & diensten > Integratie toevoegen > Wattide** en vul je zonnepanelen in. Heb je een warmtepomp of elektrische boiler met een eigen meter in het energiedashboard, kies die dan ook.
-2. Kies bij Wattide **Apparaat toevoegen** voor je wasmachine, droger en vaatwasser. Je kunt daar ook uren met gratis stroom invullen.
+1. Kies **Instellingen > Apparaten & diensten > Integratie toevoegen > Wattide** en vul je zonnepanelen en je stroomcontract in. Heb je een warmtepomp of elektrische boiler met een eigen meter in het energiedashboard, kies die dan ook.
+2. Kies bij Wattide **Apparaat toevoegen** voor je wasmachine, droger, vaatwasser of elektrische auto. Duur en verbruik zijn vooraf ingevuld; pas ze aan als je ze weet. Je kunt daar ook uren met gratis stroom invullen.
 3. Wil je een bericht als een apparaat aan kan? Kies dan een telefoon, en zet de melding per apparaat aan.
 
 Daarna staat **Wattide** in het menu van Home Assistant. Die pagina zit in de integratie: je hoeft geen kaarten of andere integraties te installeren. Je ziet er wat je wanneer het best aanzet, de zon en het verbruik van vandaag en morgen, en hoe goed de voorspelling was.
@@ -32,9 +39,9 @@ Verwachte zon in de grafiek van het energiedashboard krijg je door daar bij je z
 
 ## Hoe het werkt
 
-Wattide leert van de metingen die Home Assistant al bewaart en haalt het weer op bij [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Daarvoor gaan alleen je locatie, afgerond op ongeveer een kilometer, en de helling en richting van je panelen naar Open-Meteo. Je metingen blijven in huis.
+Wattide leert van de metingen die Home Assistant al bewaart en haalt het weer op bij [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Daarvoor gaan alleen je locatie, afgerond op ongeveer een kilometer, en de helling en richting van je panelen naar Open-Meteo. Met een dynamisch contract haalt Wattide de beursprijzen op bij [Energy-Charts](https://www.energy-charts.info/) of, als die niet bereikbaar is, bij EnergyZero. Daar gaat niets over jou naartoe. Je metingen blijven in huis.
 
-Elk kwartier komt er een nieuwe voorspelling. Hoe goed die was, zie je na een paar dagen bij de sensoren "Fout voorspelling".
+Elk kwartier komt er een nieuwe voorspelling. Hoe goed die was, zie je na een paar dagen bij de sensoren "Fout voorspelling". Krijgt Wattide drie uur geen metingen, dan zie je dat bij **Instellingen > Reparaties**.
 
 ## Meehelpen
 

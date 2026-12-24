@@ -22,7 +22,7 @@ from .core.forecast import (
 )
 from .core.measurements import midnight
 from .core.meters import HOUR
-from .core.planner import LONGEST_WAIT, Advice, Load, plan
+from .core.planner import LONGEST_WAIT, Advice, Load, Prices, plan
 from .core.schemas import SLOT, PanelArray
 from .core.weather import PAST_DAYS, WeatherService, WeatherUnavailable
 
@@ -47,7 +47,7 @@ class Forecast:
     use: dict[int, float]
     use_learned: bool
     parts: dict[str, dict[int, float]]  # devices that are forecast apart
-    source: str  # of the sun: "weather", "history" or "none"
+    source: str  # of the sun: "weather", "history", "none" or "no_panels"
 
     @property
     def surplus(self) -> dict[int, float]:
@@ -101,6 +101,10 @@ def make_forecast(
         else:
             use = {ts: rest[ts] + sum(p[ts] for p in parts.values()) for ts in slots}
             use_learned = True
+
+    if not panels:
+        nothing = dict.fromkeys(slots, 0.0)
+        return Forecast(slots, nothing, use, use_learned, parts, "no_panels")
 
     def measured_solar(days: int) -> dict[int, float]:
         since = now - days * 86400
@@ -171,6 +175,7 @@ def advise(
     tz: ZoneInfo,
     now: int,
     later: bool = False,
+    prices: Prices | None = None,
 ) -> dict[str, Advice]:
     """`slots` begin now, or on a `later` day, and only the first `starts` can be a start."""
     if forecast.source == "none":
@@ -200,7 +205,9 @@ def advise(
         since = slots[0] - (0 if later else LONGEST_WAIT)
         if end and end >= since and started.get(load.id, 0) < started[load.after]:
             finished[load.id] = end
-    planned = plan(waiting, slots, surplus, tz, starts, finished)
+    planned = plan(waiting, slots, surplus, tz, starts, finished, prices)
+    if forecast.source == "no_panels":
+        planned = [replace(a, reason="any_time") if a.reason == "low_solar" else a for a in planned]
     return running | {advice.load.id: advice for advice in planned}
 
 
@@ -215,7 +222,12 @@ class Days:
 
 
 def advise_days(
-    loads: Sequence[Load], started: Mapping[str, int], forecast: Forecast, tz: ZoneInfo, now: int
+    loads: Sequence[Load],
+    started: Mapping[str, int],
+    forecast: Forecast,
+    tz: ZoneInfo,
+    now: int,
+    prices: Prices | None = None,
 ) -> Days:
     today: date = datetime.fromtimestamp(now, tz).date()
     split = midnight(today + timedelta(days=1), tz)
@@ -224,15 +236,17 @@ def advise_days(
     later = [ts for ts in slots if ts >= split]
 
     def ask(slots: Sequence[int], starts: int, later: bool = False) -> dict[str, Advice]:
-        return advise(loads, started, forecast, slots, starts, tz, now, later)
+        return advise(loads, started, forecast, slots, starts, tz, now, later, prices)
 
     tomorrow = ask(later, sum(ts < end for ts in later), True)
     return Days(
         ask(slots, 86400 // SLOT),
         ask(slots, sum(ts < split for ts in slots)),
         {
-            # Midnight is not "now" yet. Only free hours can make it the best time.
-            of: replace(a, reason="free_hours") if a.reason == "start_now" else a
+            # Midnight is not "now" yet. Only free hours or a low price can make it the best time.
+            of: replace(a, reason="free_hours" if a.load.free else "cheaper")
+            if a.reason == "start_now"
+            else a
             for of, a in tomorrow.items()
         },
     )

@@ -12,14 +12,26 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import APPLIANCE, DEVICES, DOMAIN, PANELS
+from .coordinator import has_solar
 from .core.meters import BridgeRefused, find_sources, list_devices
+from .prices import LOW_FROM, LOW_UNTIL
 from .readings import async_preferences
 
-KINDS = ["washing_machine", "dryer", "dishwasher", "other"]
+CONTRACTS = ["fixed", "day_night", "dynamic"]
+# Usual minutes and kWh per turn, to start from. What is typical is wide, so people can change it.
+USUAL = {
+    "washing_machine": (120, 0.7),
+    "dryer": (120, 1.5),
+    "dishwasher": (180, 0.8),
+    "car": (180, 10.0),
+    "other": (120, 1.0),
+}
+# These make noise and shouldn't run while everybody sleeps, unless someone clears the times.
+BY_DAY = {"washing_machine", "dryer", "dishwasher"}
 PHONE = "mobile_app_"
 
 
-def _number(low: float, high: float, step: float, unit: str) -> selector.NumberSelector:
+def _number(low: float, high: float, step: float | str, unit: str) -> selector.NumberSelector:
     return selector.NumberSelector(
         selector.NumberSelectorConfig(
             min=low, max=high, step=step, unit_of_measurement=unit, mode="box"
@@ -37,7 +49,8 @@ def _choice(options: dict[str, str]) -> selector.SelectSelector:
 
 
 PANEL_FIELDS = {
-    vol.Required("kwp"): _number(0.1, 1000, 0.01, "kWp"),
+    # The limit catches who fills in 4000 watt.
+    vol.Required("kwp"): _number(0.1, 100, 0.01, "kWp"),
     vol.Required("tilt", default=35): _number(0, 90, 1, "°"),
     vol.Required("azimuth", default=180): _number(0, 360, 1, "°"),
 }
@@ -48,7 +61,15 @@ def _panel_title(data: dict) -> str:
 
 
 async def _home_fields(hass: HomeAssistant, prefs) -> dict:
-    fields: dict = {vol.Optional("inverter_max_w"): _number(1, 1_000_000, 1, "W")}
+    fields: dict = {
+        vol.Required("contract", default="fixed"): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=CONTRACTS, mode="dropdown", translation_key="contract"
+            )
+        )
+    }
+    if has_solar(prefs):
+        fields[vol.Optional("inverter_max_w")] = _number(1, 1_000_000, 1, "W")
     if devices := list_devices(prefs):
         fields |= {vol.Optional(kind): _choice(devices) for kind in DEVICES}
     phones = {
@@ -61,6 +82,30 @@ async def _home_fields(hass: HomeAssistant, prefs) -> dict:
     return fields
 
 
+def _price_fields(contract: str, solar: bool) -> dict:
+    def euro(low: float = 0) -> selector.NumberSelector:
+        return _number(low, 2, "any", "€/kWh")
+
+    if contract == "dynamic":
+        # Energy tax of 2027 with VAT, and about 2 cents for the supplier.
+        fields = {vol.Required("surcharge", default=0.13): euro()}
+        if solar:
+            fields[vol.Required("feed_in_cost", default=0)] = euro()
+        return fields
+    if contract == "day_night":
+        fields = {
+            vol.Required("price"): euro(),
+            vol.Required("price_low"): euro(),
+            vol.Required("low_from", default=LOW_FROM): selector.TimeSelector(),
+            vol.Required("low_until", default=LOW_UNTIL): selector.TimeSelector(),
+        }
+    else:
+        fields = {vol.Optional("price"): euro()}
+    if solar:
+        fields[vol.Optional("feed_in")] = euro(-1)
+    return fields
+
+
 def _same_meter(data: dict) -> bool:
     chosen = [data[kind] for kind in DEVICES if data.get(kind)]
     return len(chosen) != len(set(chosen))
@@ -68,6 +113,10 @@ def _same_meter(data: dict) -> bool:
 
 class WattideFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    def __init__(self) -> None:
+        self._home: dict = {}
+        self._panels: dict | None = None
 
     @classmethod
     @callback
@@ -79,28 +128,19 @@ class WattideFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         prefs = await async_preferences(self.hass)
         try:
-            find_sources(prefs)
+            find_sources(prefs, complete=True)
         except BridgeRefused as exc:
             return self.async_abort(reason=exc.code)
         errors = {}
         if user_input is not None:
             if not _same_meter(user_input):
                 names = {str(key) for key in PANEL_FIELDS}
-                panels = {k: v for k, v in user_input.items() if k in names}
-                return self.async_create_entry(
-                    title="Wattide",
-                    data={k: v for k, v in user_input.items() if k not in names},
-                    subentries=[
-                        {
-                            "subentry_type": PANELS,
-                            "data": panels,
-                            "title": _panel_title(panels),
-                            "unique_id": None,
-                        }
-                    ],
-                )
+                self._panels = {k: v for k, v in user_input.items() if k in names}
+                self._home = {k: v for k, v in user_input.items() if k not in names}
+                return await self.async_step_price()
             errors["base"] = "same_meter"
-        schema = vol.Schema(PANEL_FIELDS | await _home_fields(self.hass, prefs))
+        panels = PANEL_FIELDS if has_solar(prefs) else {}
+        schema = vol.Schema(panels | await _home_fields(self.hass, prefs))
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(schema, user_input),
@@ -112,7 +152,8 @@ class WattideFlow(ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             if not _same_meter(user_input):
-                return self.async_update_and_abort(entry, data=user_input)
+                self._home = user_input
+                return await self.async_step_price()
             errors["base"] = "same_meter"
         prefs = await async_preferences(self.hass)
         schema = vol.Schema(await _home_fields(self.hass, prefs))
@@ -120,6 +161,30 @@ class WattideFlow(ConfigFlow, domain=DOMAIN):
             step_id="reconfigure",
             data_schema=self.add_suggested_values_to_schema(schema, user_input or entry.data),
             errors=errors,
+        )
+
+    async def async_step_price(self, user_input=None):
+        again = self.source == SOURCE_RECONFIGURE
+        if user_input is not None:
+            data = self._home | user_input
+            if again:
+                return self.async_update_and_abort(self._get_reconfigure_entry(), data=data)
+            panels = self._panels and {
+                "subentry_type": PANELS,
+                "data": self._panels,
+                "title": _panel_title(self._panels),
+                "unique_id": None,
+            }
+            return self.async_create_entry(
+                title="Wattide", data=data, subentries=[panels] if panels else []
+            )
+        contract = self._home["contract"]
+        fields = _price_fields(contract, has_solar(await async_preferences(self.hass)))
+        known = self._get_reconfigure_entry().data if again else None
+        return self.async_show_form(
+            step_id="price",
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), known),
+            last_step=True,
         )
 
 
@@ -156,23 +221,36 @@ class PanelsFlow(_PartFlow):
 
 
 class ApplianceFlow(_PartFlow):
+    _kind = "other"
+
     async def async_step_user(self, user_input=None):
+        """The kind first, because the usual values follow from it."""
+        if self.source == SOURCE_RECONFIGURE:
+            self._kind = self._known()["kind"]
+            return await self.async_step_details()
+        if user_input is not None:
+            self._kind = user_input["kind"]
+            return await self.async_step_details()
+        kinds = selector.SelectSelector(
+            selector.SelectSelectorConfig(options=list(USUAL), mode="list", translation_key="kind")
+        )
+        return self.async_show_form(
+            step_id="user", data_schema=vol.Schema({vol.Required("kind"): kinds}), last_step=False
+        )
+
+    async def async_step_details(self, user_input=None):
         errors = {}
         if user_input is not None:
             if ("free_from" in user_input) != ("free_until" in user_input):
                 errors["base"] = "free_hours"
             else:
-                data = dict(user_input)
+                data = {"kind": self._kind, **user_input}
                 return self._finish(data.pop("name"), data)
+        minutes, kwh = USUAL[self._kind]
         fields = {
             vol.Required("name"): selector.TextSelector(),
-            vol.Required("kind"): selector.SelectSelector(
-                selector.SelectSelectorConfig(
-                    options=KINDS, mode="dropdown", translation_key="kind"
-                )
-            ),
-            vol.Required("duration_min", default=120): _number(15, 720, 5, "min"),
-            vol.Required("energy_kwh", default=1.0): _number(0.1, 50, 0.1, "kWh"),
+            vol.Required("duration_min", default=minutes): _number(15, 720, 5, "min"),
+            vol.Required("energy_kwh", default=kwh): _number(0.1, 100, 0.1, "kWh"),
             vol.Optional("earliest_start"): selector.TimeSelector(),
             vol.Optional("ready_by"): selector.TimeSelector(),
             vol.Optional("free_from"): selector.TimeSelector(),
@@ -182,10 +260,12 @@ class ApplianceFlow(_PartFlow):
             fields[vol.Optional("after")] = _choice(others)
         if self._get_entry().data.get("phone"):
             fields[vol.Required("notify", default=False)] = selector.BooleanSelector()
+        times = {"earliest_start": "07:00:00", "ready_by": "23:00:00"}
+        new = times if self._kind in BY_DAY else {}
         return self.async_show_form(
-            step_id="user",
+            step_id="details",
             data_schema=self.add_suggested_values_to_schema(
-                vol.Schema(fields), user_input or self._known()
+                vol.Schema(fields), user_input or self._known() or new
             ),
             errors=errors,
         )

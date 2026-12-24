@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from datetime import time as clock
 from functools import partial
@@ -13,6 +14,7 @@ from zoneinfo import ZoneInfo
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -22,10 +24,11 @@ from .const import APPLIANCE, DEVICES, DOMAIN, PANELS, PAST_WEATHER_URL, WEATHER
 from .core.forecast import Measured
 from .core.measurements import midnight
 from .core.meters import BridgeError
-from .core.planner import Advice, Load, programme
-from .core.schemas import PanelArray
+from .core.planner import Advice, Load, Prices, programme
+from .core.schemas import SLOT, PanelArray
 from .core.weather import WeatherService, WeatherUnavailable
 from .engine import Days, Forecast, Learned, advise_days, learn, make_forecast
+from .prices import Market, make_prices
 from .quality import Quality, day_ahead, judge
 from .readings import async_preferences, async_read
 
@@ -35,7 +38,9 @@ KEEP_DAYS = 35
 # How long before the start it is time: enough to walk to the machine.
 AHEAD = 10 * 60
 # On other days the time hardly matters, and Wattide says so instead.
-TIMELY = {"more_solar", "free_hours", "start_now", "before_next"}
+TIMELY = {"more_solar", "free_hours", "start_now", "before_next", "cheaper"}
+# Meters report every few minutes. After this long without readings something is broken.
+SILENT = 3 * 3600
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,12 @@ class Result:
     # Of today and yesterday: energy (Wh) per quarter of the home, and of each device.
     measured: dict[int, Measured]
     used: dict[str, dict[int, float]]
+    # What a kWh costs and brings per quarter, when the contract is known.
+    prices: Prices | None = None
+    # Until when those are certain. After that they are estimated from the past week.
+    prices_until: int | None = None
+    # A battery moves the sun of noon to the evening, so amounts per programme would be too high.
+    battery: bool = False
 
 
 class WattideCoordinator(DataUpdateCoordinator[Result]):
@@ -55,6 +66,7 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(hass, log, name=DOMAIN, config_entry=entry)
         self.weather: WeatherService | None = None
+        self.market: Market | None = None
         self._learned: dict[str, tuple[object, Learned | None]] = {}
         self._store: Store[dict] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._kept: dict = {}
@@ -66,12 +78,15 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         ]
 
     async def async_start(self) -> None:
-        if not self.panels:
+        prefs = await async_preferences(self.hass)
+        if not self.panels and has_solar(prefs):
             raise ConfigEntryError(translation_domain=DOMAIN, translation_key="panels_required")
         # Reads certificates from disk, so not in the event loop.
         self.weather = await self.hass.async_add_executor_job(
             partial(WeatherService, WEATHER_URL, past_url=PAST_WEATHER_URL)
         )
+        if self.config_entry.data.get("contract") == "dynamic":
+            self.market = await self.hass.async_add_executor_job(Market)
         kept = await self._store.async_load() or {}
         self._kept = {key: kept.get(key, {}) for key in ("started", "reminded", "forecasts")}
         await self.async_config_entry_first_refresh()
@@ -87,6 +102,8 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
     async def async_stop(self) -> None:
         await self._store.async_save(self._kept)
         await self.hass.async_add_executor_job(self.weather.close)
+        if self.market:
+            await self.hass.async_add_executor_job(self.market.close)
 
     # ------------------------------------------------------------------ what people do
 
@@ -136,6 +153,9 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         result = await self.hass.async_add_executor_job(
             self._calculate, history, loads, meters, place, tz, now
         )
+        result = replace(result, battery=_has(prefs, "battery"))
+        self._report("no_readings", now - max(history, default=0) > SILENT)
+        self._report("no_prices", self.market is not None and result.prices is None)
         if ahead := day_ahead(result.forecast, tz, now):
             day, series = ahead
             self._kept["forecasts"][day] = series
@@ -147,6 +167,22 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             }
             self._save()
         return result
+
+    @callback
+    def _report(self, problem: str, there: bool) -> None:
+        """Shows a problem under Settings > Repairs, until it is over."""
+        of = f"{problem}-{self.config_entry.entry_id}"
+        if there:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                of,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key=problem,
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, of)
 
     def _calculate(self, history, loads, meters, place, tz: ZoneInfo, now: int) -> Result:
         today = datetime.fromtimestamp(now, tz).date()
@@ -168,14 +204,32 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             history, loads, learned, self.panels, limit, self.weather, place, tz, now
         )
         recent = midnight(today - timedelta(days=1), tz)
+        market = self.market.get(tz, now) if self.market else {}
+        quarters = range(recent, forecast.slots[-1] + SLOT, SLOT)
+        prices = make_prices(self.config_entry.data, quarters, market, tz)
+        if self.market and prices is None:
+            # With prices that change, advice on the sun alone can be the wrong way round.
+            advice = Days({}, {}, {})
+        else:
+            advice = advise_days(self.loads, self._kept["started"], forecast, tz, now, prices)
         return Result(
             now,
             forecast,
-            advise_days(self.loads, self._kept["started"], forecast, tz, now),
+            advice,
             judge(self._kept["forecasts"], history, loads, tz, now),
             {ts: m for ts, m in history.items() if ts >= recent},
             {kind: {ts: wh for ts, wh in w.items() if ts >= recent} for kind, w in loads.items()},
+            prices,
+            max(market) + SLOT if market else None,
         )
+
+
+def _has(prefs: Mapping, kind: str) -> bool:
+    return any(source["type"] == kind for source in prefs.get("energy_sources", []))
+
+
+def has_solar(prefs: Mapping) -> bool:
+    return _has(prefs, "solar")
 
 
 def _appliances(entry: ConfigEntry) -> list[Load]:

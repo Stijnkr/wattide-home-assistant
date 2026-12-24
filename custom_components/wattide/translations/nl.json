@@ -7,11 +7,12 @@
         "data": {
           "kwp": "Vermogen van de panelen",
           "tilt": "Helling (0 is plat)",
-          "azimuth": "Richting (180 is zuid, 270 is west)",
+          "azimuth": "Richting (90 is oost, 180 is zuid, 270 is west)",
           "inverter_max_w": "Maximum van de omvormer, als dat lager is dan je panelen",
           "heat_pump": "Warmtepomp",
           "boiler": "Elektrische boiler",
-          "phone": "Telefoon voor meldingen"
+          "phone": "Telefoon voor meldingen",
+          "contract": "Stroomcontract"
         }
       },
       "reconfigure": {
@@ -20,7 +21,25 @@
           "inverter_max_w": "Maximum van de omvormer, als dat lager is dan je panelen",
           "heat_pump": "Warmtepomp",
           "boiler": "Elektrische boiler",
-          "phone": "Telefoon voor meldingen"
+          "phone": "Telefoon voor meldingen",
+          "contract": "Stroomcontract"
+        }
+      },
+      "price": {
+        "title": "Je stroomprijs",
+        "description": "De bedragen staan op je contract of in de app van je leverancier, inclusief btw en energiebelasting. Met een vast tarief mag je dit leeg laten. Je ziet dan geen bedragen.",
+        "data": {
+          "price": "Prijs per kWh (bij dag- en nachttarief het normale tarief)",
+          "price_low": "Prijs per kWh in de daluren",
+          "low_from": "Daluren vanaf (het weekend telt altijd mee)",
+          "low_until": "Daluren tot",
+          "feed_in": "Wat je krijgt per teruggeleverde kWh, na aftrek van terugleverkosten",
+          "surcharge": "Vast bedrag per kWh boven op de beursprijs",
+          "feed_in_cost": "Kosten per teruggeleverde kWh"
+        },
+        "data_description": {
+          "surcharge": "Energiebelasting en de opslag van je leverancier, inclusief btw.",
+          "feed_in": "Mag onder nul zijn. Salderen stopt op 1 januari 2027."
         }
       }
     },
@@ -30,7 +49,6 @@
     "abort": {
       "already_configured": "Wattide is al ingesteld.",
       "home_assistant_dashboard": "Stel eerst in het energiedashboard de meters voor afname en teruglevering in.",
-      "home_assistant_battery": "Wattide kan nog niet rekenen met een thuisbatterij.",
       "reconfigure_successful": "Aangepast."
     }
   },
@@ -49,10 +67,15 @@
       },
       "step": {
         "user": {
+          "title": "Wat wil je toevoegen?",
+          "data": {
+            "kind": "Soort"
+          }
+        },
+        "details": {
           "title": "Apparaat",
           "data": {
             "name": "Naam",
-            "kind": "Soort",
             "duration_min": "Duur",
             "energy_kwh": "Verbruik per beurt",
             "earliest_start": "Niet starten voor",
@@ -61,6 +84,10 @@
             "free_until": "Gratis stroom tot",
             "after": "Komt na",
             "notify": "Melding als het tijd is"
+          },
+          "description": "De waarden zijn gebruikelijk voor dit soort apparaat. In de handleiding staan die van jouw programma.",
+          "data_description": {
+            "earliest_start": "Leeg laten mag, dan kan het advies ook 's nachts zijn."
           }
         }
       }
@@ -80,7 +107,7 @@
           "data": {
             "kwp": "Vermogen van de panelen",
             "tilt": "Helling (0 is plat)",
-            "azimuth": "Richting (180 is zuid, 270 is west)"
+            "azimuth": "Richting (90 is oost, 180 is zuid, 270 is west)"
           }
         }
       }
@@ -92,9 +119,6 @@
     },
     "home_assistant_dashboard": {
       "message": "Stel eerst in het energiedashboard de meters voor afname en teruglevering in."
-    },
-    "home_assistant_battery": {
-      "message": "Wattide kan nog niet rekenen met een thuisbatterij."
     }
   },
   "selector": {
@@ -103,7 +127,15 @@
         "washing_machine": "Wasmachine",
         "dryer": "Droger",
         "dishwasher": "Vaatwasser",
-        "other": "Anders"
+        "other": "Anders",
+        "car": "Elektrische auto"
+      }
+    },
+    "contract": {
+      "options": {
+        "fixed": "Een prijs voor de hele dag",
+        "day_night": "Dag- en nachttarief",
+        "dynamic": "Dynamisch, de prijs verandert per uur of kwartier"
       }
     }
   },
@@ -214,7 +246,10 @@
               "low_solar": "Weinig zon, het tijdstip maakt weinig uit",
               "no_window": "Past niet meer tussen de ingestelde tijden",
               "running": "Is nu bezig",
-              "unknown_sun": "Nog niet bekend hoeveel zon er komt"
+              "unknown_sun": "Nog niet bekend hoeveel zon er komt",
+              "cheaper": "Dan is de stroom goedkoper",
+              "any_time": "Het tijdstip maakt weinig uit",
+              "unknown_price": "De stroomprijzen zijn nu niet bekend"
             }
           },
           "latest_start": {
@@ -228,6 +263,15 @@
           },
           "paid_kwh": {
             "name": "Van het net (kWh)"
+          },
+          "cost": {
+            "name": "Kosten (€)"
+          },
+          "saves": {
+            "name": "Goedkoper dan gemiddeld (€)"
+          },
+          "price_known": {
+            "name": "Prijzen staan vast"
           }
         }
       },
@@ -244,7 +288,10 @@
               "low_solar": "Weinig zon, het tijdstip maakt weinig uit",
               "no_window": "Past niet meer tussen de ingestelde tijden",
               "running": "Is nu bezig",
-              "unknown_sun": "Nog niet bekend hoeveel zon er komt"
+              "unknown_sun": "Nog niet bekend hoeveel zon er komt",
+              "cheaper": "Dan is de stroom goedkoper",
+              "any_time": "Het tijdstip maakt weinig uit",
+              "unknown_price": "De stroomprijzen zijn nu niet bekend"
             }
           },
           "latest_start": {
@@ -258,6 +305,15 @@
           },
           "paid_kwh": {
             "name": "Van het net (kWh)"
+          },
+          "cost": {
+            "name": "Kosten (€)"
+          },
+          "saves": {
+            "name": "Goedkoper dan gemiddeld (€)"
+          },
+          "price_known": {
+            "name": "Prijzen staan vast"
           }
         }
       }
@@ -271,6 +327,16 @@
       "started": {
         "name": "Gestart"
       }
+    }
+  },
+  "issues": {
+    "no_readings": {
+      "title": "Wattide krijgt geen metingen",
+      "description": "Er zijn al meer dan drie uur geen metingen van je stroommeter. De voorspelling wordt daardoor minder goed. Kijk in het energiedashboard of je meter nog werkt."
+    },
+    "no_prices": {
+      "title": "Wattide kan de stroomprijzen niet ophalen",
+      "description": "Zonder prijzen geeft Wattide geen advies, omdat je een dynamisch contract hebt. Wattide probeert het elk kwartier opnieuw."
     }
   }
 }

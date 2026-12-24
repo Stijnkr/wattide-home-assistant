@@ -17,6 +17,7 @@ from .core.meters import (
     Total,
     _sensors,
     _used_by,
+    balance,
     find_sources,
     make_readings,
 )
@@ -34,7 +35,7 @@ async def async_preferences(hass: HomeAssistant) -> Mapping:
 async def async_read(
     hass: HomeAssistant, prefs: Mapping, meters: Mapping[str, str], now: int
 ) -> tuple[dict[int, Measured], dict[str, dict[int, float]]]:
-    sources = find_sources(prefs)
+    sources = find_sources(prefs, complete=True)
     sensors = {kind: _sensors(prefs, meter) for kind, meter in meters.items()}
 
     def read() -> tuple[dict[int, Measured], dict[str, dict[int, float]]]:
@@ -74,14 +75,13 @@ def _by_hour(sources, rows: Mapping, since: int, until: int) -> dict[int, Measur
     totals = {name: Total(rows.get(name, []), HOUR) for name in sources.all}
     found = {}
     for ts in range(since, until, HOUR):
-        parts = [
-            [totals[name].during(ts, ts + HOUR) for name in names]
-            for names in (sources.grid_import, sources.grid_export, sources.solar)
-        ]
-        if any(None in p for p in parts[:2]):
-            continue
-        solar = None if None in parts[2] or not parts[2] else sum(parts[2]) / 4
-        found[ts] = Measured(sum(parts[0]) / 4, sum(parts[1]) / 4, solar)
+
+        def added(names, ts=ts) -> float | None:
+            parts = [totals[name].during(ts, ts + HOUR) for name in names]
+            return None if not parts or None in parts else sum(parts) / 4
+
+        if hour := balance(sources, added):
+            found[ts] = Measured(*hour)
     return found
 
 

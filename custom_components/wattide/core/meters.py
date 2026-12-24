@@ -6,7 +6,7 @@ Plain calculations without a network, so they work inside Home Assistant as well
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
 from .demand import runs_of_same
@@ -45,16 +45,25 @@ class Sources:
     solar: tuple[str, ...]
     # The power (W) that belongs to a solar meter, for those that have one.
     solar_power: Mapping[str, str] = field(default_factory=dict)
+    battery_out: tuple[str, ...] = ()
+    battery_in: tuple[str, ...] = ()
+    # Whether these are all meters of the home, so that no solar meter means no panels.
+    complete: bool = False
 
     @property
     def all(self) -> list[str]:
         meters = [*self.grid_import, *self.grid_export, *self.solar]
+        meters += [*self.battery_out, *self.battery_in]
         return list(dict.fromkeys([*meters, *self.solar_power.values()]))
 
 
-def find_sources(prefs: Mapping) -> Sources:
-    """The meters chosen in the energy dashboard of Home Assistant."""
+def find_sources(prefs: Mapping, complete: bool = False) -> Sources:
+    """The meters chosen in the energy dashboard of Home Assistant.
+
+    Taken as `complete`, a home may have a battery, and do without a meter for what it returns
+    when it has no solar panels."""
     imports, exports, solar, power = [], [], [], {}
+    battery_out, battery_in = [], []
     for source in prefs.get("energy_sources", []):
         if source["type"] == "solar":
             solar.append(source["stat_energy_from"])
@@ -66,6 +75,9 @@ def find_sources(prefs: Mapping) -> Sources:
             exports += [f["stat_energy_to"] for f in source.get("flow_to", [])]
             imports.append(source.get("stat_energy_from"))
             exports.append(source.get("stat_energy_to"))
+        elif source["type"] == "battery" and complete:
+            battery_out.append(source.get("stat_energy_from"))
+            battery_in.append(source.get("stat_energy_to"))
         elif source["type"] == "battery":
             raise BridgeRefused(
                 "The energy dashboard has a battery. Wattide can't tell its power from "
@@ -73,15 +85,38 @@ def find_sources(prefs: Mapping) -> Sources:
                 "home_assistant_battery",
             )
     found = Sources(
-        *(tuple(dict.fromkeys(filter(None, s))) for s in (imports, exports, solar)), power
+        *(tuple(dict.fromkeys(filter(None, s))) for s in (imports, exports, solar)),
+        power,
+        *(tuple(dict.fromkeys(filter(None, s))) for s in (battery_out, battery_in)),
+        complete,
     )
-    if not found.grid_import or not found.grid_export:
+    can_return = found.solar or found.battery_out
+    if not found.grid_import or (not found.grid_export and (can_return or not complete)):
         raise BridgeRefused(
             "The energy dashboard of Home Assistant needs a meter for both consumption from "
             "the grid and return to the grid.",
             "home_assistant_dashboard",
         )
     return found
+
+
+def balance(sources: Sources, added: Callable) -> tuple[float, float, float | None] | None:
+    """What came from the grid, went back and came from the sun, or None when that is unknown.
+
+    `added` gives the energy that meters counted together. What a battery gives counts as
+    bought and what it takes as returned, because then the rest is what the home used."""
+    bought = added(sources.grid_import)
+    returned = added(sources.grid_export) if sources.grid_export else 0.0
+    if bought is None or returned is None:
+        return None
+    solar = added(sources.solar)
+    if sources.complete and not sources.solar and returned == 0:
+        solar = 0.0
+    given = added(sources.battery_out) if sources.battery_out else 0.0
+    taken = added(sources.battery_in) if sources.battery_in else 0.0
+    if given is None or taken is None:
+        return None
+    return bought + given, returned + taken, solar
 
 
 class Total:
@@ -194,11 +229,12 @@ def make_readings(sources: Sources, statistics: Mapping, since: int, until: int)
 
     readings = []
     for ts in range(-(-since // SLOT) * SLOT, until - SLOT + 1, SLOT):
-        bought, returned = added(sources.grid_import, ts), added(sources.grid_export, ts)
-        if bought is None or returned is None:
+        found = balance(sources, lambda names, ts=ts: added(names, ts))
+        if found is None:
             continue
+        bought, returned, solar = found
         reading = {"ts": ts, "import_wh": bought, "export_wh": returned}
-        if (solar := added(sources.solar, ts)) is not None:
+        if solar is not None:
             reading["solar_wh"] = solar
         readings.append(reading)
     return readings

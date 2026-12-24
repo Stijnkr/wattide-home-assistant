@@ -45,7 +45,9 @@ def day_ahead(
         return None
     day = datetime.fromtimestamp(now, tz).date() + timedelta(days=1)
     slots = _quarters(day, tz)
-    series = {"solar": forecast.solar, **forecast.parts}
+    series = dict(forecast.parts)
+    if forecast.source != "no_panels":
+        series["solar"] = forecast.solar
     # The fixed base load is a guess, which readings can't prove right or wrong.
     if forecast.use_learned:
         series["use"] = forecast.use

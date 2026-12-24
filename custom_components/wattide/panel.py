@@ -98,6 +98,12 @@ def page(coordinator: WattideCoordinator, now: int) -> dict:
     today = datetime.fromtimestamp(now, tz).date()
     start, split, end = (midnight(today + timedelta(days=i), tz) for i in range(3))
     points = _points(result, min(start, now - LEAD), end)
+    if not coordinator.panels:
+        points = [point | {"solar": None} for point in points]
+    if result.prices:
+        for point in points:
+            if point["ts"] in result.prices:
+                point["price"] = round(result.prices[point["ts"]][0], 4)
     return {
         "now": now,
         "made": result.made,
@@ -114,6 +120,8 @@ def page(coordinator: WattideCoordinator, now: int) -> dict:
             of: {"days": q.days, "error": q.error_kwh, "measured": q.measured_kwh, "good": q.good}
             for of, q in result.quality.items()
         },
+        # Prices after this are an estimate. Null when there is nothing to look up.
+        "prices_until": result.prices_until,
         "last_reading": max(result.measured, default=None),
     }
 
@@ -180,25 +188,30 @@ def _day(points: list[dict], start: int, end: int) -> dict:
 
 
 def _appliance(load: Load, result: Result) -> dict:
+    money = not result.battery
     return {
         "id": load.id,
         "name": load.name,
         "kind": load.kind,
         "after": load.after,
         "free": [t.isoformat("minutes") for t in load.free] if load.free else None,
-        "today": _advice(result.advice.today.get(load.id)),
-        "tomorrow": _advice(result.advice.tomorrow.get(load.id)),
+        "today": _advice(result.advice.today.get(load.id), money),
+        "tomorrow": _advice(result.advice.tomorrow.get(load.id), money),
     }
 
 
-def _advice(advice: Advice | None) -> dict | None:
+def _advice(advice: Advice | None, money: bool) -> dict | None:
     if advice is None:
         return None
     if advice.running:
         return {"reason": advice.reason, "start": advice.running[0], "end": advice.running[1]}
     best = advice.best
+    euros = {}
+    if money and advice.saves is not None:
+        euros = {"cost": round(best.cost, 3), "saves": round(advice.saves, 3)}
     return {"reason": advice.reason, "follows_run": advice.follows_run} | (
-        {
+        euros
+        | {
             "start": best.start,
             "end": best.end,
             "latest": advice.latest_start,

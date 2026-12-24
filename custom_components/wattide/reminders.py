@@ -16,7 +16,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .coordinator import WattideCoordinator
-from .core.planner import Advice
+from .core.planner import LOW_SOLAR_SHARE, Advice
 
 log = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ TEXTS = {
         "start": "Beste starttijd: {start}.",
         "until": "Starten kan tot {until}.",
         "free": "De stroom hiervoor is dan gratis.",
+        "cheap": "Dan is de stroom goedkoper.",
         "sun": "Naar verwachting komt {share}% van de stroom van je panelen.",
         "button": "Gestart",
     },
@@ -38,6 +39,7 @@ TEXTS = {
         "start": "Best start: {start}.",
         "until": "You can start until {until}.",
         "free": "Its power is free then.",
+        "cheap": "Power is cheaper then.",
         "sun": "About {share}% of its power should come from your panels.",
         "button": "Started",
     },
@@ -52,6 +54,10 @@ def write(advice: Advice, text: dict[str, str], tz) -> tuple[str, str]:
         parts.append(text["until"].format(until=until))
     if best.paid_kwh < 0.005 and best.grid_kwh >= 0.05:
         parts.append(text["free"])
+    elif advice.reason == "cheaper" or (
+        advice.reason == "start_now" and best.solar_share < LOW_SOLAR_SHARE
+    ):
+        parts.append(text["cheap"])
     elif advice.reason != "before_next":
         parts.append(text["sun"].format(share=round(best.solar_share * 100)))
     return text["title"].format(name=advice.load.name), " ".join(parts)

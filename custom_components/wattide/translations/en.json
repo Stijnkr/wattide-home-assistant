@@ -7,11 +7,12 @@
         "data": {
           "kwp": "Peak power of the panels",
           "tilt": "Tilt (0 is flat)",
-          "azimuth": "Direction (180 is south, 270 is west)",
+          "azimuth": "Direction (90 is east, 180 is south, 270 is west)",
           "inverter_max_w": "Maximum of the inverter, if lower than your panels",
           "heat_pump": "Heat pump",
           "boiler": "Electric boiler",
-          "phone": "Phone for messages"
+          "phone": "Phone for messages",
+          "contract": "Power contract"
         }
       },
       "reconfigure": {
@@ -20,7 +21,25 @@
           "inverter_max_w": "Maximum of the inverter, if lower than your panels",
           "heat_pump": "Heat pump",
           "boiler": "Electric boiler",
-          "phone": "Phone for messages"
+          "phone": "Phone for messages",
+          "contract": "Power contract"
+        }
+      },
+      "price": {
+        "title": "Your price of power",
+        "description": "You find the amounts on your contract or in the app of your supplier, with VAT and energy tax. With one fixed price you can leave this empty. You will then see no amounts.",
+        "data": {
+          "price": "Price per kWh (with a day and night rate the normal rate)",
+          "price_low": "Price per kWh in the low hours",
+          "low_from": "Low hours from (the weekend always counts)",
+          "low_until": "Low hours until",
+          "feed_in": "What you get per kWh fed in, less any feed-in costs",
+          "surcharge": "Fixed amount per kWh on top of the exchange price",
+          "feed_in_cost": "Costs per kWh fed in"
+        },
+        "data_description": {
+          "surcharge": "Energy tax and the fee of your supplier, with VAT.",
+          "feed_in": "Can be below zero. Net metering ends on 1 January 2027."
         }
       }
     },
@@ -30,7 +49,6 @@
     "abort": {
       "already_configured": "Wattide is already set up.",
       "home_assistant_dashboard": "First choose the meters for consumption and return in the energy dashboard.",
-      "home_assistant_battery": "Wattide can't handle a home battery yet.",
       "reconfigure_successful": "Changed."
     }
   },
@@ -49,10 +67,15 @@
       },
       "step": {
         "user": {
+          "title": "What do you want to add?",
+          "data": {
+            "kind": "Kind"
+          }
+        },
+        "details": {
           "title": "Appliance",
           "data": {
             "name": "Name",
-            "kind": "Kind",
             "duration_min": "Duration",
             "energy_kwh": "Energy per run",
             "earliest_start": "Not before",
@@ -61,6 +84,10 @@
             "free_until": "Free power until",
             "after": "Comes after",
             "notify": "Message when it's time"
+          },
+          "description": "These values are usual for this kind of appliance. The manual has those of your programme.",
+          "data_description": {
+            "earliest_start": "You can leave this empty. The advice can then also be at night."
           }
         }
       }
@@ -80,7 +107,7 @@
           "data": {
             "kwp": "Peak power of the panels",
             "tilt": "Tilt (0 is flat)",
-            "azimuth": "Direction (180 is south, 270 is west)"
+            "azimuth": "Direction (90 is east, 180 is south, 270 is west)"
           }
         }
       }
@@ -92,9 +119,6 @@
     },
     "home_assistant_dashboard": {
       "message": "First choose the meters for consumption and return in the energy dashboard."
-    },
-    "home_assistant_battery": {
-      "message": "Wattide can't handle a home battery yet."
     }
   },
   "selector": {
@@ -103,7 +127,15 @@
         "washing_machine": "Washing machine",
         "dryer": "Dryer",
         "dishwasher": "Dishwasher",
-        "other": "Other"
+        "other": "Other",
+        "car": "Electric car"
+      }
+    },
+    "contract": {
+      "options": {
+        "fixed": "One price all day",
+        "day_night": "Day and night rate",
+        "dynamic": "Dynamic, the price changes per hour or quarter"
       }
     }
   },
@@ -214,7 +246,10 @@
               "low_solar": "Little sun, the time hardly matters",
               "no_window": "Doesn't fit between the allowed times",
               "running": "Running now",
-              "unknown_sun": "Not known yet how much sun there will be"
+              "unknown_sun": "Not known yet how much sun there will be",
+              "cheaper": "Power is cheaper then",
+              "any_time": "The time hardly matters",
+              "unknown_price": "The prices of power are not known now"
             }
           },
           "latest_start": {
@@ -228,6 +263,15 @@
           },
           "paid_kwh": {
             "name": "From the grid (kWh)"
+          },
+          "cost": {
+            "name": "Cost (€)"
+          },
+          "saves": {
+            "name": "Cheaper than average (€)"
+          },
+          "price_known": {
+            "name": "Prices are certain"
           }
         }
       },
@@ -244,7 +288,10 @@
               "low_solar": "Little sun, the time hardly matters",
               "no_window": "Doesn't fit between the allowed times",
               "running": "Running now",
-              "unknown_sun": "Not known yet how much sun there will be"
+              "unknown_sun": "Not known yet how much sun there will be",
+              "cheaper": "Power is cheaper then",
+              "any_time": "The time hardly matters",
+              "unknown_price": "The prices of power are not known now"
             }
           },
           "latest_start": {
@@ -258,6 +305,15 @@
           },
           "paid_kwh": {
             "name": "From the grid (kWh)"
+          },
+          "cost": {
+            "name": "Cost (€)"
+          },
+          "saves": {
+            "name": "Cheaper than average (€)"
+          },
+          "price_known": {
+            "name": "Prices are certain"
           }
         }
       }
@@ -271,6 +327,16 @@
       "started": {
         "name": "Started"
       }
+    }
+  },
+  "issues": {
+    "no_readings": {
+      "title": "Wattide gets no readings",
+      "description": "There have been no readings of your power meter for more than three hours, which makes the forecast worse. Look in the energy dashboard whether your meter still works."
+    },
+    "no_prices": {
+      "title": "Wattide can't get the prices of power",
+      "description": "Without prices Wattide gives no advice, because you have a dynamic contract. It tries again every quarter of an hour."
     }
   }
 }
