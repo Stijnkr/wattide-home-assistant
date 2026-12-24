@@ -26,7 +26,9 @@ Zonder HACS: zet de map `custom_components/wattide` in de map `custom_components
 2. Kies bij Wattide **Apparaat toevoegen** voor je wasmachine, droger en vaatwasser. Je kunt daar ook uren met gratis stroom invullen.
 3. Wil je een bericht als een apparaat aan kan? Kies dan een telefoon, en zet de melding per apparaat aan.
 
-Een dashboard om mee te beginnen staat in [dashboard.yaml](dashboard.yaml). Verwachte zon in de grafiek van het energiedashboard krijg je door daar bij je zonnepanelen Wattide als voorspelling te kiezen.
+Daarna staat **Wattide** in het menu van Home Assistant. Die pagina zit in de integratie: je hoeft geen kaarten of andere integraties te installeren. Je ziet er wat je wanneer het best aanzet, de zon en het verbruik van vandaag en morgen, en hoe goed de voorspelling was.
+
+Verwachte zon in de grafiek van het energiedashboard krijg je door daar bij je zonnepanelen Wattide als voorspelling te kiezen.
 
 ## Hoe het werkt
 

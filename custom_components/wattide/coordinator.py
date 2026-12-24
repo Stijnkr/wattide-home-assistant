@@ -19,6 +19,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .const import APPLIANCE, DEVICES, DOMAIN, PANELS, PAST_WEATHER_URL, WEATHER_URL
+from .core.forecast import Measured
+from .core.measurements import midnight
 from .core.meters import BridgeError
 from .core.planner import Advice, Load, programme
 from .core.schemas import PanelArray
@@ -42,6 +44,9 @@ class Result:
     forecast: Forecast
     advice: Days
     quality: dict[str, Quality]
+    # Of today and yesterday: energy (Wh) per quarter of the home, and of each device.
+    measured: dict[int, Measured]
+    used: dict[str, dict[int, float]]
 
 
 class WattideCoordinator(DataUpdateCoordinator[Result]):
@@ -87,6 +92,11 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
 
     async def async_started(self, appliance: str) -> None:
         self._kept["started"][appliance] = int(time.time())
+        self._save()
+        await self.async_refresh()
+
+    async def async_not_started(self, appliance: str) -> None:
+        self._kept["started"].pop(appliance, None)
         self._save()
         await self.async_refresh()
 
@@ -157,11 +167,14 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         forecast = make_forecast(
             history, loads, learned, self.panels, limit, self.weather, place, tz, now
         )
+        recent = midnight(today - timedelta(days=1), tz)
         return Result(
             now,
             forecast,
             advise_days(self.loads, self._kept["started"], forecast, tz, now),
             judge(self._kept["forecasts"], history, loads, tz, now),
+            {ts: m for ts, m in history.items() if ts >= recent},
+            {kind: {ts: wh for ts, wh in w.items() if ts >= recent} for kind, w in loads.items()},
         )
 
 

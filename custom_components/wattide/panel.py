@@ -1,0 +1,211 @@
+"""The page of Wattide in the menu of Home Assistant, and what it shows.
+
+The page is one file, `panel/wattide-panel.js`, that loads nothing from elsewhere.
+"""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import voluptuous as vol
+from homeassistant.components import frontend, panel_custom, websocket_api
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
+
+from .const import DOMAIN
+from .coordinator import Result, WattideCoordinator
+from .core.forecast import SLOT_HOURS
+from .core.measurements import midnight, use_w
+from .core.planner import Advice, Load
+from .core.schemas import SLOT
+
+FILES = "/wattide_files"
+# What the chart shows of the past.
+LEAD = 3 * 3600
+# The quarter that is going on has no reading yet. A longer gap stays a gap.
+LATE = 3600
+
+
+async def async_setup_page(hass: HomeAssistant) -> None:
+    """What stays the same as long as Home Assistant runs."""
+    websocket_api.async_register_command(hass, ws_page)
+    websocket_api.async_register_command(hass, ws_started)
+    folder = str(Path(__file__).parent / "panel")
+    await hass.http.async_register_static_paths([StaticPathConfig(FILES, folder, True)])
+
+
+async def async_show_page(hass: HomeAssistant) -> None:
+    if DOMAIN in hass.data.get(frontend.DATA_PANELS, {}):
+        return  # it stays while the integration loads again
+    version = (await async_get_integration(hass, DOMAIN)).version
+    await panel_custom.async_register_panel(
+        hass,
+        DOMAIN,
+        "wattide-panel",
+        sidebar_title="Wattide",
+        sidebar_icon="mdi:solar-power-variant",
+        # Browsers keep the file, so a new version needs a new address.
+        module_url=f"{FILES}/wattide-panel.js?v={version}",
+    )
+
+
+@callback
+def async_hide_page(hass: HomeAssistant) -> None:
+    frontend.async_remove_panel(hass, DOMAIN, warn_if_unknown=False)
+
+
+def _coordinator(hass: HomeAssistant) -> WattideCoordinator | None:
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    return entries[0].runtime_data if entries else None
+
+
+@websocket_api.websocket_command({vol.Required("type"): "wattide/page"})
+@callback
+def ws_page(hass: HomeAssistant, connection, msg: dict) -> None:
+    if (coordinator := _coordinator(hass)) is None:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Wattide is not loaded")
+        return
+    connection.send_result(msg["id"], page(coordinator, int(time.time())))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "wattide/started",
+        vol.Required("appliance"): str,
+        vol.Required("started"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_started(hass: HomeAssistant, connection, msg: dict) -> None:
+    coordinator = _coordinator(hass)
+    if coordinator is None or msg["appliance"] not in {load.id for load in coordinator.loads}:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown appliance")
+        return
+    if msg["started"]:
+        await coordinator.async_started(msg["appliance"])
+    else:
+        await coordinator.async_not_started(msg["appliance"])
+    connection.send_result(msg["id"])
+
+
+def page(coordinator: WattideCoordinator, now: int) -> dict:
+    result = coordinator.data
+    tz = dt_util.get_default_time_zone()
+    today = datetime.fromtimestamp(now, tz).date()
+    start, split, end = (midnight(today + timedelta(days=i), tz) for i in range(3))
+    points = _points(result, min(start, now - LEAD), end)
+    return {
+        "now": now,
+        "made": result.made,
+        "source": result.forecast.source,
+        "panels": bool(coordinator.panels),
+        "use_learned": result.forecast.use_learned,
+        "from": now - LEAD,
+        "midnight": split,
+        "end": end,
+        "points": [p for p in points if p["ts"] >= now - LEAD - SLOT],
+        "days": [_day(points, start, split), _day(points, split, end)],
+        "appliances": [_appliance(load, result) for load in coordinator.loads],
+        "quality": {
+            of: {"days": q.days, "error": q.error_kwh, "measured": q.measured_kwh, "good": q.good}
+            for of, q in result.quality.items()
+        },
+        "last_reading": max(result.measured, default=None),
+    }
+
+
+def _points(result: Result, since: int, end: int) -> list[dict]:
+    """W per quarter: what was measured, and from there on what is expected."""
+    found = result.forecast
+    points = []
+    for ts, m in result.measured.items():
+        if ts < since:
+            continue
+        solar = None if m.solar_wh is None else round(m.solar_wh / SLOT_HOURS)
+        use = use_w(m)
+        points.append(
+            {
+                "ts": ts,
+                "measured": True,
+                "solar": solar,
+                "use": None if use is None else round(use),
+                "parts": {
+                    kind: round(series[ts] / SLOT_HOURS)
+                    for kind, series in result.used.items()
+                    if ts in series
+                },
+            }
+        )
+
+    def expected(ts: int, of: int) -> dict:
+        return {
+            "ts": ts,
+            "measured": False,
+            "solar": None if found.source == "none" else round(found.solar[of]),
+            "use": round(found.use[of]),
+            "parts": {kind: round(series[of]) for kind, series in found.parts.items()},
+        }
+
+    first = found.slots[0]
+    last = points[-1]["ts"] if points else first
+    if first - last <= LATE:
+        points += [expected(ts, first) for ts in range(last + SLOT, first, SLOT)]
+    return points + [expected(ts, ts) for ts in found.slots if ts < end]
+
+
+def _day(points: list[dict], start: int, end: int) -> dict:
+    """The totals of a day (kWh), and which part of them was measured already."""
+
+    def total(values) -> float:
+        return round(sum(values) * SLOT_HOURS / 1000, 3)
+
+    here = [p for p in points if start <= p["ts"] < end]
+    past = [p for p in here if p["measured"]]
+    return {
+        "solar": total(p["solar"] or 0 for p in here),
+        "use": total(p["use"] or 0 for p in here),
+        "solar_measured": total(p["solar"] or 0 for p in past),
+        "use_measured": total(p["use"] or 0 for p in past),
+        "parts": {
+            kind: total(p["parts"].get(kind, 0) for p in here)
+            for kind in dict.fromkeys(k for p in here for k in p["parts"])
+        },
+        # A day of which a part is unknown has no total worth showing.
+        "complete": len(here) * SLOT >= (end - start) * 0.95,
+    }
+
+
+def _appliance(load: Load, result: Result) -> dict:
+    return {
+        "id": load.id,
+        "name": load.name,
+        "kind": load.kind,
+        "after": load.after,
+        "free": [t.isoformat("minutes") for t in load.free] if load.free else None,
+        "today": _advice(result.advice.today.get(load.id)),
+        "tomorrow": _advice(result.advice.tomorrow.get(load.id)),
+    }
+
+
+def _advice(advice: Advice | None) -> dict | None:
+    if advice is None:
+        return None
+    if advice.running:
+        return {"reason": advice.reason, "start": advice.running[0], "end": advice.running[1]}
+    best = advice.best
+    return {"reason": advice.reason, "follows_run": advice.follows_run} | (
+        {
+            "start": best.start,
+            "end": best.end,
+            "latest": advice.latest_start,
+            "share": round(best.solar_share, 3),
+            "grid": round(best.grid_kwh, 3),
+            "paid": round(best.paid_kwh, 3),
+        }
+        if best
+        else {}
+    )

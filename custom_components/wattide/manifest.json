@@ -3,11 +3,11 @@
   "name": "Wattide",
   "codeowners": ["@Stijnkr"],
   "config_flow": true,
-  "dependencies": ["energy", "recorder"],
+  "dependencies": ["energy", "frontend", "http", "panel_custom", "recorder", "websocket_api"],
   "documentation": "https://github.com/Stijnkr/wattide-home-assistant",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Stijnkr/wattide-home-assistant/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
