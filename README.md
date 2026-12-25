@@ -21,13 +21,16 @@ Heb je vier weken aan metingen, dan vergelijkt Wattide wat je met een vast en me
 
 ## Installeren
 
-Met [HACS](https://hacs.xyz/):
+Vanaf Home Assistant 2026.11, met de ingebouwde Marketplace:
 
-1. Open HACS, kies de drie puntjes rechtsboven en dan **Aangepaste repositories**.
-2. Vul `https://github.com/Stijnkr/wattide-home-assistant` in en kies als type **Integratie**.
-3. Zoek Wattide op, kies **Downloaden** en herstart Home Assistant.
+1. Open [Wattide in je Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Stijnkr&repository=wattide-home-assistant&category=integration). Lukt dat niet, ga dan naar **Instellingen > Marketplace**, voeg een repository toe met een link en vul `Stijnkr/wattide-home-assistant` in. Home Assistant vraagt je de eerste keer om GitHub te verbinden.
+2. Installeer Wattide en herstart Home Assistant.
 
-Zonder HACS: zet de map `custom_components/wattide` in de map `custom_components` van je Home Assistant en herstart.
+Nieuwe versies verschijnen daarna vanzelf bij **Instellingen > Updates**.
+
+Met Home Assistant 2026.10: voeg dezelfde repository in [HACS](https://hacs.xyz/) toe als integratie.
+
+Zonder Marketplace of HACS: zet de map `custom_components/wattide` in de map `custom_components` van je Home Assistant en herstart.
 
 ## Instellen
 
