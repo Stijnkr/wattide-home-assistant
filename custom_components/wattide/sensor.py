@@ -109,8 +109,9 @@ class StartSensor(ApplianceEntity, SensorEntity):
         advice = self._advice
         if advice is None:
             data = self.coordinator.data
-            no_prices = self.coordinator.market and data.prices is None
-            return {"reason": "unknown_price" if no_prices else "unknown_sun"}
+            if wait := data.waits.get(self._day, {}).get(self.appliance):
+                return {"reason": wait.reason}
+            return {"reason": "unknown_price" if data.no_prices else "unknown_sun"}
         found: dict = {"reason": advice.reason}
         if advice.running:
             found["ready"] = _iso(advice.running[1])

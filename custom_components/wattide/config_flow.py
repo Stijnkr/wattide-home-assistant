@@ -258,6 +258,11 @@ class ApplianceFlow(_PartFlow):
         }
         if others := self._can_come_after():
             fields[vol.Optional("after")] = _choice(others)
+            fields[vol.Required("other_day", default=False)] = selector.BooleanSelector()
+        fields[vol.Optional("per_week")] = _number(0.5, 21, 0.5, "")
+        fields[vol.Optional("meter")] = selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="sensor", device_class="energy")
+        )
         if self._get_entry().data.get("phone"):
             fields[vol.Required("notify", default=False)] = selector.BooleanSelector()
         times = {"earliest_start": "07:00:00", "ready_by": "23:00:00"}

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from datetime import time as clock
 from functools import partial
@@ -27,14 +27,17 @@ from .core.meters import BridgeError
 from .core.planner import Advice, Load, Prices, programme
 from .core.schemas import SLOT, PanelArray
 from .core.weather import WeatherService, WeatherUnavailable
-from .engine import Days, Forecast, Learned, advise_days, learn, make_forecast
+from .engine import Days, Forecast, Learned, learn, make_forecast
 from .prices import Market, make_prices
 from .quality import Quality, day_ahead, judge
 from .readings import async_preferences, async_read
+from .rhythm import Habit, Turns, Wait, measured_per_week, runs_of, take_turns
+from .stats import always_on, past_days
 
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 35
+KEPT = "started", "reminded", "forecasts", "skipped"
 # How long before the start it is time: enough to walk to the machine.
 AHEAD = 10 * 60
 # On other days the time hardly matters, and Wattide says so instead.
@@ -58,6 +61,15 @@ class Result:
     prices_until: int | None = None
     # A battery moves the sun of noon to the evening, so amounts per programme would be too high.
     battery: bool = False
+    # Why an appliance has no turn on a day.
+    waits: Mapping[str, Mapping[str, Wait]] = field(default_factory=dict)
+    # When each appliance last started, and how often it does.
+    started: Mapping[str, int] = field(default_factory=dict)
+    per_week: Mapping[str, float] = field(default_factory=dict)
+    # Whether the advice is missing because the prices are.
+    no_prices: bool = False
+    week: list[dict] = field(default_factory=list)
+    always_on_w: float | None = None
 
 
 class WattideCoordinator(DataUpdateCoordinator[Result]):
@@ -71,6 +83,13 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         self._store: Store[dict] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self._kept: dict = {}
         self.loads = _appliances(entry)
+        self.habits = _habits(entry)
+        # Those with a meter of their own tell by themselves when they run.
+        self.own_meters = {
+            load.id: meter
+            for load in self.loads
+            if (meter := entry.subentries[load.id].data.get("meter"))
+        }
         self.panels = [
             PanelArray(sub.data["kwp"], sub.data["tilt"], sub.data["azimuth"])
             for sub in entry.subentries.values()
@@ -88,7 +107,7 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         if self.config_entry.data.get("contract") == "dynamic":
             self.market = await self.hass.async_add_executor_job(Market)
         kept = await self._store.async_load() or {}
-        self._kept = {key: kept.get(key, {}) for key in ("started", "reminded", "forecasts")}
+        self._kept = {key: kept.get(key, {}) for key in KEPT}
         await self.async_config_entry_first_refresh()
 
         async def refresh(_: datetime) -> None:
@@ -109,11 +128,21 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
 
     async def async_started(self, appliance: str) -> None:
         self._kept["started"][appliance] = int(time.time())
+        self._kept["skipped"].pop(appliance, None)
         self._save()
         await self.async_refresh()
 
     async def async_not_started(self, appliance: str) -> None:
         self._kept["started"].pop(appliance, None)
+        self._save()
+        await self.async_refresh()
+
+    async def async_skip(self, appliance: str, skip: bool) -> None:
+        """Not today, or after all."""
+        if skip:
+            self._kept["skipped"][appliance] = dt_util.now().date().isoformat()
+        else:
+            self._kept["skipped"].pop(appliance, None)
         self._save()
         await self.async_refresh()
 
@@ -145,13 +174,21 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         meters = {kind: settings[kind] for kind in DEVICES if settings.get(kind)}
         try:
             prefs = await async_preferences(self.hass)
-            history, loads = await async_read(self.hass, prefs, meters, now)
+            every = meters | self.own_meters
+            history, loads = await async_read(self.hass, prefs, every, now)
         except BridgeError as exc:
             raise UpdateFailed(translation_domain=DOMAIN, translation_key=exc.code) from exc
         tz = dt_util.get_default_time_zone()
         place = self.hass.config.latitude, self.hass.config.longitude
         result = await self.hass.async_add_executor_job(
-            self._calculate, history, loads, meters, place, tz, now
+            self._calculate,
+            history,
+            {kind: loads[kind] for kind in meters},
+            {of: loads[of] for of in self.own_meters},
+            meters,
+            place,
+            tz,
+            now,
         )
         result = replace(result, battery=_has(prefs, "battery"))
         self._report("no_readings", now - max(history, default=0) > SILENT)
@@ -184,7 +221,9 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         else:
             ir.async_delete_issue(self.hass, DOMAIN, of)
 
-    def _calculate(self, history, loads, meters, place, tz: ZoneInfo, now: int) -> Result:
+    def _calculate(
+        self, history, loads, appliances, meters, place, tz: ZoneInfo, now: int
+    ) -> Result:
         today = datetime.fromtimestamp(now, tz).date()
         learned = {}
         for kind, meter in meters.items():
@@ -207,21 +246,42 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         market = self.market.get(tz, now) if self.market else {}
         quarters = range(recent, forecast.slots[-1] + SLOT, SLOT)
         prices = make_prices(self.config_entry.data, quarters, market, tz)
+        started, habits = self._seen(appliances, now)
         if self.market and prices is None:
             # With prices that change, advice on the sun alone can be the wrong way round.
-            advice = Days({}, {}, {})
+            turns = Turns(Days({}, {}, {}))
         else:
-            advice = advise_days(self.loads, self._kept["started"], forecast, tz, now, prices)
+            skipped = self._kept["skipped"]
+            turns = take_turns(self.loads, habits, started, skipped, forecast, tz, now, prices)
         return Result(
             now,
             forecast,
-            advice,
+            turns.days,
             judge(self._kept["forecasts"], history, loads, tz, now),
             {ts: m for ts, m in history.items() if ts >= recent},
             {kind: {ts: wh for ts, wh in w.items() if ts >= recent} for kind, w in loads.items()},
             prices,
             max(market) + SLOT if market else None,
+            waits=turns.waits,
+            started=started,
+            per_week={of: habit.per_week for of, habit in habits.items() if habit.per_week},
+            no_prices=self.market is not None and prices is None,
+            week=past_days(history, loads, tz, now),
+            always_on_w=always_on(history, loads, tz, now),
         )
+
+    def _seen(self, appliances, now: int) -> tuple[dict[str, int], dict[str, Habit]]:
+        """What people said and what the meters of appliances show, put together."""
+        started, habits = dict(self._kept["started"]), dict(self.habits)
+        for load in self.loads:
+            if not (used := appliances.get(load.id)):
+                continue
+            if runs := runs_of(load, used):
+                started[load.id] = max(started.get(load.id, 0), runs[-1][0])
+            if not habits[load.id].per_week:
+                often = measured_per_week(runs, used, now)
+                habits[load.id] = replace(habits[load.id], per_week=often)
+        return started, habits
 
 
 def _has(prefs: Mapping, kind: str) -> bool:
@@ -251,11 +311,27 @@ def _appliances(entry: ConfigEntry) -> list[Load]:
                 at(data.get("ready_by")),
                 data["kind"],
                 free if all(free) else None,
-                # The other one may have been removed.
-                data["after"] if data.get("after") in entry.subentries else None,
+                # On another day they are not planned together.
+                None if data.get("other_day") else _first(entry, data),
             )
         )
     return sorted(found, key=lambda load: (load.name, load.id))
+
+
+def _first(entry: ConfigEntry, data: Mapping) -> str | None:
+    """The appliance that comes before it, which may have been removed."""
+    return data["after"] if data.get("after") in entry.subentries else None
+
+
+def _habits(entry: ConfigEntry) -> dict[str, Habit]:
+    return {
+        of: Habit(
+            sub.data.get("per_week"),
+            _first(entry, sub.data) if sub.data.get("other_day") else None,
+        )
+        for of, sub in entry.subentries.items()
+        if sub.subentry_type == APPLIANCE
+    }
 
 
 def advice_of(result: Result, day: str, appliance: str) -> Advice | None:

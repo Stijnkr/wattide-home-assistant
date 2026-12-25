@@ -10,6 +10,7 @@ from homeassistant.helpers.typing import ConfigType
 from . import reminders
 from .const import DOMAIN
 from .coordinator import WattideCoordinator
+from .costs_page import async_setup_costs
 from .panel import async_hide_page, async_setup_page, async_show_page
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
@@ -18,6 +19,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await async_setup_page(hass)
+    async_setup_costs(hass)
     return True
 
 

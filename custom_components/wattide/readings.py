@@ -56,6 +56,14 @@ async def async_read(
     return await get_instance(hass).async_add_executor_job(read)
 
 
+def read_hours(hass: HomeAssistant, sources, since: int, until: int) -> dict[int, Measured]:
+    """The average quarter of every hour, as far back as those are kept."""
+    since = -(-since // HOUR) * HOUR
+    return _by_hour(
+        sources, _statistics(hass, sources.all, since - LEAD, until, "hour"), since, until
+    )
+
+
 def _statistics(hass: HomeAssistant, names, since: int, until: int, period: str) -> dict:
     found = statistics_during_period(
         hass,

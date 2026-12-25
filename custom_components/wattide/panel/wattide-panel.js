@@ -1,5 +1,8 @@
 /* The page of Wattide. One file without dependencies: it draws everything itself and loads nothing. */
 
+// With the version of this file, because browsers keep both.
+import(`./wattide-costs.js${new URL(import.meta.url).search}`);
+
 const TEXTS = {
   nl: {
     settings: "Instellingen van Wattide", loading: "Laden…", failed: "Wattide geeft nog geen antwoord. Deze pagina probeert het vanzelf opnieuw.",
@@ -13,15 +16,20 @@ const TEXTS = {
     add: "Voeg je eerste apparaat toe", addBody: "Dan zie je hier wanneer je het het best aanzet.", addAction: "Apparaat toevoegen",
     until: "Starten kan tot {time}.", free: "De stroom is dan gratis.", partly: "Een deel van de stroom is dan gratis.", cheaper: "De stroom is dan goedkoper.",
     share: "Dan komt {share} van de stroom van je eigen panelen.",
-    moments: "Beste momenten", solar: "Zon", use: "Verbruik", surplus: "Zon over", auto: "{names}, gaat vanzelf", freeHours: "Gratis uren",
-    measured: "gemeten", expected: "verwacht", anyMoment: "elk moment", noMoment: "geen moment", runs: "draait",
-    whenNow: "Nu", whenAny: "Elk moment", whenNever: "Past niet", whenTomorrow: "Liever morgen", whenRuns: "Draait",
+    moments: "Vandaag en morgen", plan: "Planning", solar: "Zon", use: "Verbruik", surplus: "Zon over", auto: "{names}, gaat vanzelf", freeHours: "Gratis voor {names}",
+    measured: "gemeten", expected: "verwacht",
+    whenNow: "Nu", whenAny: "Elk moment", whenNever: "Past niet", whenTomorrow: "Liever morgen", whenRuns: "Draait", whenNot: "Niet", runs: "draait",
+    after_first: "een dag na {name}", other_first: "dan {name}", wash: "de was", dry: "drogen", not_yet: "draaide {when} nog", not_yet_until: "weer vanaf {when}", skipped: "overgeslagen",
+    skip: "Vandaag niet", unskip: "Toch vandaag", skipOf: "{name} vandaag niet", unskipOf: "{name} toch vandaag", last: "Laatst aan: {when}", often: "ongeveer {times} keer per week",
+    then: "Morgen om {time}: {name}.",
     latest: "uiterlijk {time}", untilTime: "tot {time}",
     whyFree: "gratis stroom", whyPartly: "deels gratis stroom", whySolar: "{share} eigen zon", whyDark: "weinig zon", whyCheaper: "goedkopere stroom", whySame: "maakt weinig verschil", whyPrices: "prijzen niet bekend", noPrices: "De stroomprijzen zijn nog niet bekend", noPricesBody: "Zodra ze er zijn, zie je hier het beste moment.",
     price: "Prijs", saves: "scheelt {money}", savesBody: "Dat scheelt ongeveer {money}.", whyWindow: "door de ingestelde tijden",
     whyNext: "op tijd voor {name}", whyTomorrowFree: "dan is de stroom gratis", whyTomorrowSolar: "dan is er meer zon", unknown: "Nog niet bekend",
     started: "Aangezet", undo: "Toch niet aan", startedOf: "{name} is aangezet", undoOf: "{name} is toch niet aangezet",
-    energy: "Energie", course: "Verloop", ofWhich: "tot nu toe {energy}", heat_pump: "Warmtepomp", boiler: "Boiler", rest: "Rest van het huis",
+    course: "Verloop", week: "Je week", weekBody: "Waar je stroom vandaan komt, in kWh per dag", ownSun: "Eigen zon", grid: "Van het net",
+    alwaysOn: "Altijd aan", alwaysOnBody: "sluipverbruik, ongeveer {energy} per jaar", perDay: "Verbruik per dag", perDayBody: "gemiddeld over {days} dagen", sunUsed: "Zelf gebruikte zon", sunUsedBody: "{used} van {all} opgewekt",
+    biggest: "Grootste verbruiker", biggestBody: "{share} van je verbruik", heat_pump: "Warmtepomp", boiler: "Boiler", rest: "Rest van het huis",
     quality: "Zo goed was de voorspelling", qualityBody: "Gemiddelde afwijking per dag, een dag vooruit",
     qualityDays: "over {days} dagen", qualityDay: "over 1 dag", of: "op {energy}",
     late: "De laatste meting is van {time}. Controleer of je meters nog werken.",
@@ -41,15 +49,20 @@ const TEXTS = {
     add: "Add your first appliance", addBody: "Then this shows when to turn it on.", addAction: "Add appliance",
     until: "You can start until {time}.", free: "Its power is free then.", partly: "Part of its power is free then.", cheaper: "Power is cheaper then.",
     share: "Then {share} of its power comes from your own panels.",
-    moments: "Best moments", solar: "Solar", use: "Use", surplus: "Solar left", auto: "{names}, runs by itself", freeHours: "Free hours",
-    measured: "measured", expected: "expected", anyMoment: "any moment", noMoment: "no moment", runs: "running",
-    whenNow: "Now", whenAny: "Any moment", whenNever: "Doesn't fit", whenTomorrow: "Better tomorrow", whenRuns: "Running",
+    moments: "Today and tomorrow", plan: "Plan", solar: "Solar", use: "Use", surplus: "Solar left", auto: "{names}, runs by itself", freeHours: "Free for {names}",
+    measured: "measured", expected: "expected",
+    whenNow: "Now", whenAny: "Any moment", whenNever: "Doesn't fit", whenTomorrow: "Better tomorrow", whenRuns: "Running", whenNot: "No", runs: "running",
+    after_first: "the day after {name}", other_first: "{name} that day", wash: "washing", dry: "drying", not_yet: "ran {when}", not_yet_until: "again from {when}", skipped: "skipped",
+    skip: "Not today", unskip: "Today after all", skipOf: "{name} not today", unskipOf: "{name} today after all", last: "Last started: {when}", often: "about {times} times a week",
+    then: "Tomorrow at {time}: {name}.",
     latest: "{time} at the latest", untilTime: "until {time}",
     whyFree: "free power", whyPartly: "partly free power", whySolar: "{share} own solar", whyDark: "little sun", whyCheaper: "cheaper power", whySame: "makes little difference", whyPrices: "prices not known", noPrices: "The electricity prices are not known yet", noPricesBody: "As soon as they are there, this shows the best moment.",
     price: "Price", saves: "saves {money}", savesBody: "That saves about {money}.", whyWindow: "because of the chosen times",
     whyNext: "in time for {name}", whyTomorrowFree: "power is free then", whyTomorrowSolar: "there is more sun then", unknown: "Not known yet",
     started: "Started", undo: "Not started after all", startedOf: "{name} was started", undoOf: "{name} was not started after all",
-    energy: "Energy", course: "Hour by hour", ofWhich: "{energy} so far", heat_pump: "Heat pump", boiler: "Boiler", rest: "Rest of the home",
+    course: "Hour by hour", week: "Your week", weekBody: "Where your power comes from, in kWh per day", ownSun: "Own solar", grid: "From the grid",
+    alwaysOn: "Always on", alwaysOnBody: "standby, about {energy} a year", perDay: "Use per day", perDayBody: "average over {days} days", sunUsed: "Own solar used", sunUsedBody: "{used} of {all} produced",
+    biggest: "Biggest user", biggestBody: "{share} of your use", heat_pump: "Heat pump", boiler: "Boiler", rest: "Rest of the home",
     quality: "How good the forecast was", qualityBody: "Average difference per day, a day ahead",
     qualityDays: "over {days} days", qualityDay: "over 1 day", of: "of {energy}",
     late: "The last reading is from {time}. Check whether your meters still work.",
@@ -73,10 +86,9 @@ const WORTH_NAMING = 0.05;
 const STYLE = `
 :host { display: block; min-height: 100%; background: var(--primary-background-color); color: var(--primary-text-color);
   font-family: var(--ha-font-family-body, Roboto, system-ui, sans-serif); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased;
-  --sun: var(--energy-solar-color, #ff9800); --home: #4a90d9; --run: #14919b; --card: var(--ha-card-background, var(--card-background-color, #fff));
+  --sun: var(--energy-solar-color, #ff9800); --home: #4a90d9; --run: #14919b; --a0: #7c4ddb; --a1: #d13d83; --a2: #0b8a96; --a3: #a0522d; --a4: #64748b; --free: #3f9b52; --card: var(--ha-card-background, var(--card-background-color, #fff));
   --muted: var(--secondary-text-color); --line: var(--divider-color); --round: var(--ha-card-border-radius, 12px); }
-:host { --on: #fff; }
-:host([dark]) { --home: #5ba3ec; --run: #45c1ca; --on: #04252a; }
+:host([dark]) { --home: #5ba3ec; --run: #45c1ca; --a0: #ab8bff; --a1: #ff7ab8; --a2: #45d0dc; --a3: #e0a07a; --a4: #a8b5c7; --free: #7fce8e; }
 [hidden] { display: none; }
 * { box-sizing: border-box; }
 .bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; height: var(--header-height, 56px); padding: 0 12px;
@@ -104,35 +116,40 @@ p { margin: 0; }
 svg { display: block; width: 100%; overflow: visible; font-family: inherit; }
 svg text { fill: var(--muted); font-size: 12px; }
 svg .strong { fill: var(--primary-text-color); font-weight: 500; }
-svg .on { fill: var(--on); font-weight: 600; }
+svg .name { font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; }
 .tip { position: absolute; top: 0; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
   box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 13px; min-width: 168px; z-index: 2; }
 .tip b { display: block; font-weight: 500; margin-bottom: 4px; }
 .tip div { display: flex; gap: 8px; justify-content: space-between; }
 .num { font-variant-numeric: tabular-nums; }
-.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-.app { display: flex; flex-direction: column; gap: 16px; }
-.name { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 500; overflow-wrap: anywhere; }
-.name ha-icon { color: var(--run); --mdc-icon-size: 26px; flex: none; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; flex: 1; }
-.two small, .muted { color: var(--muted); font-size: 13px; }
-.when { font-size: 22px; font-weight: 500; line-height: 1.25; }
-.when.soft { font-size: 17px; line-height: 27px; color: var(--muted); }
+.plan { display: grid; }
+.item { display: grid; grid-template-columns: minmax(150px, 1.3fr) 1fr 1fr 240px; gap: 12px 20px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; padding-top: 0; }
+.item:last-child { padding-bottom: 0; }
+.name { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 500; overflow-wrap: anywhere; }
+.name ha-icon { color: var(--c); --mdc-icon-size: 26px; flex: none; }
+.name small { display: block; font-weight: 400; }
+small, .muted { color: var(--muted); font-size: 13px; }
+.when { font-size: 20px; font-weight: 500; line-height: 1.3; }
+.when.soft { font-size: 16px; line-height: 26px; color: var(--muted); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 button { font: inherit; font-weight: 500; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: none; color: var(--primary-text-color); cursor: pointer; align-self: flex-start; }
 button:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
 button[disabled] { opacity: .5; cursor: default; }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 a.go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 22px; background: var(--primary-color); color: var(--text-primary-color, #fff); text-decoration: none; font-weight: 500; align-self: flex-start; margin-top: 8px; }
-.days { display: grid; gap: 28px 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
-.day { display: flex; flex-direction: column; gap: 12px; }
-.day > span { font-weight: 500; }
-.row { display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; align-items: center; }
-.track { display: flex; gap: 2px; height: 14px; min-width: 3px; border-radius: 7px; overflow: hidden; }
-.track i { min-width: 2px; }
-.kwh { font-size: 16px; font-weight: 500; text-align: right; }
-.under { grid-column: 2 / -1; margin-top: -8px; }
+.bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: clamp(4px, 1.6vw, 18px); margin-top: 16px; }
+.bar1 { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.bar1 b { font-weight: 500; font-size: 13px; }
+.bar1 .muted { white-space: nowrap; font-size: 12px; }
+.column { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; width: 100%; max-width: 56px; height: 150px; }
+.column i { background: var(--c); border-radius: 3px; min-height: 2px; }
+.column i:first-child { border-radius: 8px 8px 3px 3px; }
+.soon i { background: color-mix(in srgb, var(--c) 22%, transparent); border: 1.5px dashed var(--c); }
+.key i.solid { height: 11px; border: 0; background: var(--c); border-radius: 3px; }
 .trust { display: grid; gap: 16px 32px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.trust strong { display: block; font-size: 20px; font-weight: 500; }
+.trust strong { display: block; font-size: 24px; font-weight: 500; letter-spacing: -.01em; }
+.trust.big { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
 footer { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; color: var(--muted); font-size: 13px; }
 details { color: var(--muted); }
 summary { cursor: pointer; padding: 8px 0; }
@@ -141,7 +158,9 @@ table { width: 100%; border-collapse: collapse; color: var(--primary-text-color)
 th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); font-weight: 400; white-space: nowrap; }
 th { color: var(--muted); font-size: 13px; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; }
-@media (max-width: 600px) { main { padding: 20px 12px 32px; gap: 16px; } .card { padding: 16px 14px; } .hero { padding: 4px 4px 8px; } }
+@media (max-width: 600px) { main { padding: 20px 12px 32px; gap: 16px; } .card { padding: 16px 14px; } .hero { padding: 4px 4px 8px; }
+  .item { grid-template-columns: 1fr 1fr; } .item .name, .item .acts { grid-column: 1 / -1; } .acts { justify-content: flex-start; } .far { display: none; } }
+@media (min-width: 601px) { .near { display: none; } }
 `;
 
 /** Makes an element. Text always goes in as text, because people choose names themselves. */
@@ -172,14 +191,16 @@ const allFree = (a) => usesFree(a) && a.paid < 0.005;
 /** Cheap power is why, and not the sun or free hours. */
 const isCheap = (a) => a.reason === "cheaper" || (a.reason === "start_now" && a.share < 0.1 && a.cost !== undefined && !usesFree(a));
 /** Changing prices, of which none are known now. */
-const lacksPrices = ({ appliances, source }) => source !== "none" && appliances.length > 0 && appliances.every(({ today, tomorrow }) => !today && !tomorrow);
+const lacksPrices = ({ no_prices: none }) => !!none;
 /** With one price all day a line adds nothing. */
 const pricesDiffer = ({ points }) => new Set(points.map((p) => p.price).filter((price) => price !== undefined && price !== null)).size > 1;
+const color = (i) => `var(--a${i % 5})`;
 const add = (sum, more) => sum + more;
 
 /** Tomorrow is clearly better, and nothing today depends on it. */
 function better(item, all) {
   const { today, tomorrow } = item;
+  if (item.waits.today || item.waits.tomorrow) return false;
   if (!today || today.follows_run || matters(today) || isRunning(today) || !matters(tomorrow)) return false;
   // Wet laundry can't wait for the dryer until tomorrow, so what belongs together waits together.
   const pair = all.filter((other) => other !== item && (other.after === item.id || other.id === item.after));
@@ -206,6 +227,13 @@ function curve(points) {
     path += `C${(x0 + third).toFixed(1)},${(y0 + tangent[i - 1] * third).toFixed(1)} ${(x1 - third).toFixed(1)},${(y1 - tangent[i] * third).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
   }
   return path;
+}
+
+/** Forecasts are averages, so round corners are more honest than steps. The total stays the same. */
+function smooth(values) {
+  let now = values;
+  for (let i = 0; i < 2; i++) now = now.map((v, n) => (v === null ? null : ((now[n - 1] ?? v) + 2 * v + (now[n + 1] ?? v)) / 4));
+  return now;
 }
 
 /** Pieces without a gap. Where a reading is missing the line stops. */
@@ -281,12 +309,15 @@ class WattidePanel extends HTMLElement {
     this._render();
   }
 
-  async _tell(item, started) {
+  _tell(item, started) { return this._send(item, { type: "wattide/started", appliance: item.id, started }); }
+  _skip(item, skip) { return this._send(item, { type: "wattide/skip", appliance: item.id, skip }); }
+
+  async _send(item, message) {
     this._busy.add(item.id);
     this._error = null;
     this._render();
     try {
-      await this._hass.callWS({ type: "wattide/started", appliance: item.id, started });
+      await this._hass.callWS(message);
     } catch {
       this._error = item.id;
     }
@@ -307,6 +338,15 @@ class WattidePanel extends HTMLElement {
 
   _time(ts) {
     return this._format({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ts * 1000);
+  }
+
+  /** "today", "yesterday" or the day of the week. */
+  _day(ts) {
+    const text = this._format({ weekday: "long" }).format(ts * 1000);
+    const days = (at) => this._format({ dateStyle: "short" }).format(at * 1000);
+    if (days(ts) === days(this._data.now)) return this._t("today").toLowerCase();
+    if (days(ts) === days(this._data.midnight + 12 * HOUR)) return this._t("tomorrow").toLowerCase();
+    return this._data.now - ts > 6 * 24 * HOUR ? this._format({ day: "numeric", month: "long" }).format(ts * 1000) : text;
   }
 
   _number(value, digits) {
@@ -335,9 +375,11 @@ class WattidePanel extends HTMLElement {
     }
     const bar = el("div", { class: "bar" }, this._menu, el("span", {}, "Wattide"),
       this._hass.user?.is_admin && this._link({ class: "icon", href: SETTINGS, title: this._t("settings"), "aria-label": this._t("settings") }, el("ha-icon", { icon: "mdi:cog" })));
+    const typing = this._own?.typing;
     const main = el("main", {}, this._data ? this._page(this._data) : el("p", { class: "muted", role: "status" }, this._t(this._failed ? "failed" : "loading")));
     this.shadowRoot.replaceChildren(el("style", {}, STYLE), bar, main);
     if (open) this.shadowRoot.querySelector("details").open = true;
+    typing?.focus({ preventScroll: true });
     if (focus) this.shadowRoot.querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
     this._sizes?.disconnect();
     const box = this.shadowRoot.querySelector(".chart");
@@ -359,16 +401,25 @@ class WattidePanel extends HTMLElement {
     return [
       this._hero(data),
       ...this._notes(data),
-      el("section", { class: "card" }, el("div", { class: "head" }, el("h2", {}, this._t(some ? "moments" : "course")), this._keys(data)),
+      el("section", { class: "card" }, el("div", { class: "head" }, el("h2", {}, this._t("moments")), this._keys(data)),
         el("div", { class: "chart", tabindex: "0", role: "img", "aria-label": this._t("chart"), "data-key": "chart",
           onpointermove: (e) => this._point(e), onpointerdown: (e) => this._point(e), onpointerleave: () => this._read(null),
           onkeydown: (e) => this._key(e), onblur: () => this._read(null) })),
-      some && el("section", { class: "grid", "aria-label": this._t("moments") }, data.appliances.map((item) => this._appliance(item, data))),
-      this._energy(data),
+      some && el("section", { class: "card" }, el("div", { class: "head" }, el("h2", {}, this._t("plan"))),
+        el("div", { class: "plan" }, this._order(data).map((item) => this._appliance(item, data, data.appliances.indexOf(item))))),
+      this._week(data),
+      this._costs(),
       this._quality(data),
       this._table(data),
       el("footer", {}, el("span", {}, this._t("made", { time: this._time(data.made) })), el("span", {}, this._t("weather"))),
     ].filter(Boolean);
+  }
+
+  /** Contracts and a battery, in a file of its own. It stays the same element, so nothing typed gets lost. */
+  _costs() {
+    this._own ??= document.createElement("wattide-costs");
+    customElements.whenDefined("wattide-costs").then(() => { this._own.hass = this._hass; });
+    return this._own;
   }
 
   _notes(data) {
@@ -405,6 +456,8 @@ class WattidePanel extends HTMLElement {
     const same = moments.filter(({ advice, day }) => day === best.day && advice.start === best.advice.start);
     const { advice, day } = best;
     const soon = day === 0 && advice.start - now < SLOT;
+    // Who dries tomorrow what is washed today.
+    const next = all.find((item) => item.waits.today?.reason === "after_first" && matters(item.tomorrow));
     const name = this._names(same.map(({ item }) => item.name));
     const until = Math.min(...same.map((one) => one.advice.latest));
     return say(
@@ -413,26 +466,52 @@ class WattidePanel extends HTMLElement {
       same.every((one) => allFree(one.advice)) ? this._t("free")
         : same.length > 1 || advice.reason === "before_next" ? null
         : isCheap(advice) ? this._t("cheaper") : usesFree(advice) ? this._t("partly") : this._t("share", { share: this._share(advice.share) }),
+      day === 0 && next && this._t("then", { name: next.name.toLowerCase(), time: this._time(next.tomorrow.start) }),
       same.length === 1 && advice.saves >= WORTH_NAMING && this._t("savesBody", { money: this._money(advice.saves) }),
     );
   }
 
-  _appliance(item, data) {
+  /** What comes first is on top. */
+  _order({ appliances, end }) {
+    const first = (item) => [item.today, item.tomorrow].find((advice) => matters(advice) || isRunning(advice))?.start ?? end;
+    return [...appliances].sort((a, b) => first(a) - first(b));
+  }
+
+  _appliance(item, data, i) {
     const waits = better(item, data.appliances);
     const running = isRunning(item.today);
-    const key = running ? "undo" : "started";
-    return el("article", { class: "card app" },
-      el("div", { class: "name" }, el("ha-icon", { icon: ICONS[item.kind] ?? ICONS.other }), item.name),
-      el("div", { class: "two" },
-        el("div", {}, el("small", {}, this._t("today")), this._when(item, item.today, data, waits)),
-        el("div", {}, el("small", {}, this._t("tomorrow")), this._when(item, item.tomorrow, data, false))),
-      el("button", { "data-key": item.id, disabled: this._busy.has(item.id), "aria-label": this._t(`${key}Of`, { name: item.name }), onclick: () => this._tell(item, !running) }, this._t(key)),
+    const skipped = item.waits.today?.reason === "skipped";
+    const busy = this._busy.has(item.id);
+    const button = (key, act) => el("button", { "data-key": `${item.id}-${key}`, disabled: busy, "aria-label": this._t(`${key}Of`, { name: item.name }), onclick: act }, this._t(key));
+    const about = [
+      item.last && !running && this._t("last", { when: `${this._day(item.last)} ${this._time(item.last)}` }),
+      item.per_week && this._t("often", { times: this._number(item.per_week, item.per_week % 1 ? 1 : 0) }),
+    ].filter(Boolean);
+    return el("article", { class: "item", style: { "--c": color(i) } },
+      el("div", { class: "name" }, el("ha-icon", { icon: ICONS[item.kind] ?? ICONS.other }), el("div", {}, item.name, about.map((text) => el("small", {}, text)))),
+      el("div", {}, el("small", {}, this._t("today")), this._when(item, item.today, data, waits, item.waits.today)),
+      el("div", {}, el("small", {}, this._t("tomorrow")), this._when(item, item.tomorrow, data, false, item.waits.tomorrow)),
+      el("div", { class: "acts" },
+        !(running && item.metered) && button(running ? "undo" : "started", () => this._tell(item, !running)),
+        !running && (skipped || !item.waits.today) && button(skipped ? "unskip" : "skip", () => this._skip(item, !skipped))),
       this._error === item.id && el("p", { class: "muted", role: "alert" }, this._t("error")));
   }
 
+  _wait(item, data, { reason, until }) {
+    const other = data.appliances.find(({ id, follows }) => id === item.follows || follows === item.id);
+    const word = { washing_machine: "wash", dryer: "dry" }[other?.kind];
+    const name = word ? this._t(word) : other?.name ?? "";
+    if (reason === "not_yet" && item.last) {
+      const day = Date.parse(`${until}T12:00:00Z`) / 1000;
+      return this._t(until ? "not_yet_until" : "not_yet", { when: this._day(until ? day : item.last) });
+    }
+    return this._t(reason, { name });
+  }
+
   /** A time, or that any time will do, with the reason in a few words. */
-  _when(item, advice, data, waits) {
+  _when(item, advice, data, waits, wait) {
     const say = (soft, answer, ...why) => [el("div", { class: `when num${soft ? " soft" : ""}` }, answer), ...why.filter(Boolean).map((text) => el("div", { class: "muted num" }, text))];
+    if (wait) return say(true, this._t("whenNot"), this._wait(item, data, wait));
     if (!advice) return say(true, this._t("unknown"), lacksPrices(data) && this._t("whyPrices"));
     if (isRunning(advice)) return say(false, this._t("whenRuns"), this._t("untilTime", { time: this._time(advice.end) }));
     if (waits) return say(true, this._t("whenTomorrow"), this._t(isCheap(item.tomorrow) ? "whyCheaper" : usesFree(item.tomorrow) ? "whyTomorrowFree" : "whyTomorrowSolar"));
@@ -445,26 +524,41 @@ class WattidePanel extends HTMLElement {
       advice.saves >= WORTH_NAMING && this._t("saves", { money: this._money(advice.saves) }));
   }
 
-  _energy({ days, panels }) {
-    if (!days.some((day) => day.complete)) return null;
-    const most = Math.max(...days.flatMap((day) => [day.use, day.solar]), 0.1);
-    const track = (total, parts) => el("div", { class: "track", style: { width: `${(total / most) * 100}%` } },
-      parts.filter(([kwh]) => kwh > 0.005).map(([kwh, color]) => el("i", { style: { flex: `${kwh} 0 0`, background: color } })));
-    const faint = (color, percent) => `color-mix(in srgb, ${color} ${percent}%, transparent)`;
-    return el("section", { class: "card" }, el("div", { class: "head" }, el("h2", {}, this._t("energy"))),
-      el("div", { class: "days" }, days.map((day, i) => {
-        if (!day.complete) return null;
-        const parts = PARTS.filter((kind) => day.parts[kind] > 0.05).map((kind, n) => [kind, day.parts[kind], faint("var(--home)", 72 - n * 26)]);
-        const rest = Math.max(day.use - parts.map(([, kwh]) => kwh).reduce(add, 0), 0);
-        const sofar = (kwh) => i === 0 && kwh >= 0.05 && el("div", { class: "under muted num" }, this._t("ofWhich", { energy: this._kwh(kwh) }));
-        return el("div", { class: "day" }, el("span", {}, this._t(i ? "tomorrow" : "today")),
-          panels && el("div", { class: "row" }, el("span", {}, this._t("solar")), track(day.solar, [[day.solar_measured, "var(--sun)"], [day.solar - day.solar_measured, faint("var(--sun)", 50)]]),
-            el("span", { class: "kwh num" }, this._kwh(day.solar)), sofar(day.solar_measured)),
-          el("div", { class: "row" }, el("span", {}, this._t("use")), track(day.use, [[rest, "var(--home)"], ...parts.map(([, kwh, color]) => [kwh, color])]),
-            el("span", { class: "kwh num" }, this._kwh(day.use)), sofar(day.use_measured),
-            parts.length > 0 && el("div", { class: "under keys num", style: { "margin-top": "0" } },
-              [["rest", rest, "var(--home)"], ...parts].map(([kind, kwh, color]) => el("span", { class: "key" }, el("i", { class: "box", style: { background: color, "border-color": "transparent", width: "11px" } }), `${this._t(kind)} ${this._number(kwh, 1)}`)))));
-      })));
+  /** Seven days that were measured, and two that are expected, with what they are good for. */
+  _week(data) {
+    const { week, days, panels, always_on: idle, midnight } = data;
+    if (!week.length && !days.some((day) => day.complete)) return null;
+    const sums = (of) => week.map(of).reduce(add, 0);
+    const [use, solar, direct] = [sums((d) => d.use), sums((d) => d.solar), sums((d) => d.direct)];
+    const tile = (key, value, body) => el("div", {}, el("span", { class: "muted" }, this._t(key)), el("strong", {}, value), el("span", { class: "muted" }, body));
+    const parts = PARTS.filter((kind) => week.length && week.every((d) => d.parts[kind] !== undefined)).map((kind) => [kind, sums((d) => d.parts[kind])]);
+    const [most] = parts.sort((a, b) => b[1] - a[1]);
+    const tiles = [
+      week.length > 0 && tile("perDay", this._kwh(use / week.length), this._t("perDayBody", { days: week.length })),
+      idle && tile("alwaysOn", this._power(idle), this._t("alwaysOnBody", { energy: `${this._number(Math.round(idle * 0.0876) * 100, 0)} kWh` })),
+      most && most[1] / use > 0.1 && tile("biggest", this._t(most[0]), this._t("biggestBody", { share: this._share(most[1] / use) })),
+      panels && solar > 0.5 && tile("sunUsed", this._share(direct / solar), this._t("sunUsedBody", { used: this._kwh(direct), all: this._kwh(solar) })),
+    ].filter(Boolean);
+    const key = (kind, paint, text) => el("span", { class: "key" }, el("i", { class: kind, style: { "--c": paint } }), text);
+    return el("section", { class: "card" },
+      el("div", { class: "head" }, el("h2", {}, this._t("week")), el("div", { class: "keys" },
+        panels && key("solid", "var(--sun)", this._t("ownSun")), key("solid", "var(--home)", this._t("grid")), key("box", "var(--muted)", this._t("expected")))),
+      el("p", { class: "muted" }, this._t("weekBody")),
+      this._bars([
+        ...week.map((d) => ({ ...d, label: this._format({ weekday: "short" }).format((d.start + 12 * HOUR) * 1000) })),
+        ...days.map((d, i) => ({ ...d, expected: true, start: midnight, short: this._format({ weekday: "short" }).format((midnight + (i ? 12 : -12) * HOUR) * 1000), label: this._t(i ? "tomorrow" : "today") })).filter((d) => d.complete),
+      ]),
+      tiles.length > 0 && el("div", { class: "trust big num" }, tiles));
+  }
+
+  _bars(days) {
+    const most = Math.max(...days.map((d) => d.use), 1);
+    return el("div", { class: "bars num" }, days.map((d) => {
+      const own = Math.min(d.direct, d.use);
+      const part = (kwh, paint) => kwh > 0.005 && el("i", { style: { height: `${(kwh / most) * 100}%`, "--c": paint } });
+      return el("div", { class: `bar1${d.expected ? " soon" : ""}`, title: `${d.label}: ${this._t("ownSun")} ${this._kwh(own)}, ${this._t("grid")} ${this._kwh(d.use - own)}` },
+        el("b", {}, this._number(d.use, 1)), el("div", { class: "column" }, part(own, "var(--sun)"), part(d.use - own, "var(--home)")), d.short ? [el("span", { class: "muted far" }, d.label), el("span", { class: "muted near" }, d.short)] : el("span", { class: "muted" }, d.label));
+    }));
   }
 
   _quality({ quality }) {
@@ -498,14 +592,37 @@ class WattidePanel extends HTMLElement {
   // ------------------------------------------------------------------ the chart
 
   _keys({ points, appliances, now, panels }) {
-    const key = (kind, color, text) => el("span", { class: "key" }, el("i", { class: kind, style: { "--c": color } }), text);
+    const key = (kind, paint, text) => el("span", { class: "key" }, el("i", { class: kind, style: { "--c": paint } }), text);
     const names = PARTS.filter((kind) => points.some((p) => p.parts[kind])).map((kind, i) => (i ? this._t(kind).toLowerCase() : this._t(kind)));
+    const free = appliances.filter((item) => item.free).map(({ name }) => name.toLowerCase());
     return el("div", { class: "keys" },
       panels && key("", "var(--sun)", this._t("solar")), key("", "var(--home)", this._t("use")),
       points.some((p) => p.ts > now && p.solar > p.use) && key("fill", "var(--sun)", this._t("surplus")),
       names.length > 0 && key("fill", "var(--home)", this._t("auto", { names: this._names(names) })),
-      appliances.some(({ free }) => free) && key("box", "var(--run)", this._t("freeHours")),
+      free.length > 0 && key("fill", "var(--free)", this._t("freeHours", { names: this._names(free) })),
       key("dash", "var(--muted)", this._t("expected")));
+  }
+
+  /** What each appliance adds to the use, quarter by quarter, on top of those before it. */
+  _humps() {
+    const around = 3 * SLOT; // so that it rises and falls
+    const { appliances, points, now, end } = this._data;
+    const base = new Map(points.map((p) => [p.ts, p.use ?? 0]));
+    const found = [];
+    appliances.forEach((item, i) => {
+      for (const advice of [item.today, item.tomorrow]) {
+        if (!matters(advice) && !isRunning(advice)) continue;
+        if (advice === item.today && better(item, appliances)) continue;
+        const slots = points.filter((p) => !p.measured && p.ts + SLOT > now && p.ts >= advice.start - around && p.ts < advice.end + around && p.ts < end).map((p) => p.ts);
+        if (slots.length < 2) continue;
+        const adds = slots.map((ts) => item.power[Math.floor((ts - advice.start) / SLOT)] ?? 0);
+        const low = slots.map((ts) => base.get(ts));
+        const high = low.map((w, n) => w + adds[n]);
+        slots.forEach((ts, n) => base.set(ts, high[n]));
+        found.push({ item, advice, paint: color(i), slots, low, high });
+      }
+    });
+    return found;
   }
 
   _drawChart() {
@@ -514,15 +631,16 @@ class WattidePanel extends HTMLElement {
     if (!box || !width || !this._data) return;
     const { points, appliances, now, from, midnight, end } = this._data;
     const small = width < 620;
-    const names = Math.max(0, ...appliances.map(({ name }) => Math.min(name.length, 22) * 7.4));
-    const left = small ? (pricesDiffer(this._data) ? 52 : 44) : Math.max(60, names + 14), right = 6, lane = small ? 50 : 42, plot = small ? 190 : 250;
-    const lanes = 26 + appliances.length * lane + (appliances.length ? 14 : 0);
+    const humps = this._humps();
+    const left = pricesDiffer(this._data) ? 56 : 46, right = 6, plot = small ? 270 : 330;
     const strip = pricesDiffer(this._data) ? 64 : 0;
-    const top = lanes + strip;
-    const bottom = top + plot;
+    const flags = this._flags(humps, (ts) => left + ((ts - from) / (end - from)) * (width - left - right), left, width - right);
+    const above = Math.max(0, ...flags.map(({ row }) => row + 1)) * 20;
+    const top = 26 + strip;
+    const bottom = top + above + plot;
     const x = (ts) => left + ((ts - from) / (end - from)) * (width - left - right);
-    const ticks = axis(Math.max(...points.flatMap((p) => [p.solar ?? 0, p.use ?? 0])));
-    const y = (watts) => bottom - (watts / ticks.at(-1)) * (plot - 8);
+    const ticks = axis(Math.max(...points.flatMap((p) => [p.solar ?? 0, p.use ?? 0]), ...humps.flatMap(({ high }) => high)));
+    const y = (watts) => bottom - (watts / ticks.at(-1)) * (plot - 12);
     const svg = draw("svg", { height: bottom + 28, viewBox: `0 0 ${width} ${bottom + 28}`, "aria-hidden": "true" });
     this._scale = { x, y, top, bottom, left, right, width };
 
@@ -548,9 +666,12 @@ class WattidePanel extends HTMLElement {
 
     const inside = draw("g", { "clip-path": "url(#in)" });
     svg.append(inside);
-    appliances.forEach((item, i) => this._lane(svg, inside, item, 26 + i * lane, { x, small, bottom, width: width - right }));
+    const free = new Map(appliances.flatMap((item) => this._freeHours(item)).map((hours) => [hours.join(), hours]));
+    for (const [a, b] of free.values()) {
+      if (b > from && a < end) inside.append(draw("rect", { x: x(a), y: top, width: x(b) - x(a), height: bottom - top, fill: "var(--free)", opacity: .13 }));
+    }
 
-    if (strip) this._prices(svg, inside, lanes, { x, small, left, width: width - right });
+    if (strip) this._prices(svg, inside, 26, { x, small, left, width: width - right });
 
     // Lines through the middle of each quarter
     const at = ([ts, watts]) => [x(ts + SLOT / 2), y(watts)];
@@ -559,21 +680,38 @@ class WattidePanel extends HTMLElement {
       const under = piece.map(([ts], n) => [over[n][0], y(low(ts))]).reverse();
       return `${curve(over)}L${curve(under).slice(1)}Z`;
     };
-    const byTime = new Map(points.map((p) => [p.ts, p]));
+    const soft = { solar: smooth(points.map((p) => p.solar)), use: smooth(points.map((p) => p.use)) };
+    const drawn = points.map((p, i) => (p.measured ? p : { ...p, solar: soft.solar[i], use: soft.use[i] }));
+    const byTime = new Map(drawn.map((p) => [p.ts, p]));
     // The use of devices that nobody switches on
     const automatic = (p) => (Object.keys(p.parts).length ? Math.min(Object.values(p.parts).reduce(add, 0), p.use ?? Infinity) : null);
-    for (const piece of pieces(points, automatic)) inside.append(draw("path", { d: area(piece, () => 0), fill: "var(--home)", opacity: .2 }));
-    for (const piece of pieces(points, (p) => (p.solar === null || p.use === null ? null : Math.max(p.solar, p.use)))) {
+    for (const piece of pieces(drawn, automatic)) inside.append(draw("path", { d: area(piece, () => 0), fill: "var(--home)", opacity: .2 }));
+    for (const piece of pieces(drawn, (p) => (p.solar === null || p.use === null ? null : Math.max(p.solar, p.use)))) {
       if (piece.some(([ts, watts]) => watts > byTime.get(ts).use)) inside.append(draw("path", { d: area(piece, (ts) => byTime.get(ts).use), fill: "url(#sun)" }));
+    }
+    for (const { paint, slots, low, high } of humps) {
+      const over = smooth(high).map((w, n) => [slots[n], w]);
+      const under = new Map(smooth(low).map((w, n) => [slots[n], w]));
+      inside.append(draw("path", { d: area(over, (ts) => under.get(ts)), fill: paint, opacity: .28 }),
+        draw("path", { d: curve(over.map(at)), fill: "none", stroke: paint, "stroke-width": 2.25, "stroke-dasharray": "2 6", "stroke-linecap": "round" }));
     }
     for (const [of, color] of [["use", "var(--home)"], ["solar", "var(--sun)"]]) {
       const style = { fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" };
-      for (const piece of pieces(points, (p) => (p.measured ? p[of] : null))) inside.append(draw("path", { d: curve(piece.map(at)), ...style }));
+      for (const piece of pieces(drawn, (p) => (p.measured ? p[of] : null))) inside.append(draw("path", { d: curve(piece.map(at)), ...style }));
       // The dashed part starts where the readings end, so they touch.
       const last = points.findLastIndex((p) => p.measured);
-      for (const piece of pieces(points.slice(Math.max(last, 0)), (p) => p[of])) inside.append(draw("path", { d: curve(piece.map(at)), ...style, "stroke-width": 2, "stroke-dasharray": "2 6" }));
+      for (const piece of pieces(drawn.slice(Math.max(last, 0)), (p) => p[of])) inside.append(draw("path", { d: curve(piece.map(at)), ...style, "stroke-width": 2, "stroke-dasharray": "2 6" }));
     }
 
+    for (const { hump, row, at: place, flip, words } of flags) {
+      const height = top + row * 20 + 15;
+      const { paint, slots, high, advice } = hump;
+      const next = Math.max(slots.findIndex((ts) => ts >= Math.max(advice.start, now) - SLOT / 2), 0);
+      const line = smooth(high);
+      const foot = y((line[Math.max(next - 1, 0)] + line[next]) / 2); // a value belongs to the middle of its quarter
+      svg.append(draw("line", { x1: place, x2: place, y1: height - 11, y2: foot, stroke: paint, "stroke-width": 1.5 }),
+        draw("text", { x: place + (flip ? -7 : 7), y: height, "text-anchor": flip ? "end" : "start", class: "name", style: `fill: ${paint}` }, words));
+    }
     svg.append(draw("line", { x1: x(now), x2: x(now), y1: 20, y2: bottom, stroke: "var(--primary-text-color)", "stroke-width": 1.5 }),
       text(x(now), 14, this._t("now"), { "text-anchor": "middle", class: "strong" }));
     this._cursor = draw("g");
@@ -607,31 +745,23 @@ class WattidePanel extends HTMLElement {
     line(known.filter((p) => p.ts >= sure), { "stroke-dasharray": "2 5", "stroke-linecap": "round" });
   }
 
-  /** One appliance: its best moments, how far they can shift, and its free hours. */
-  _lane(svg, inside, item, top, { x, small, bottom, width }) {
-    const { now, end } = this._data;
-    const high = 26, y = top + (small ? 18 : 6);
-    const text = (at, words, more) => draw("text", { x: at, y: y + 17, ...more }, words);
-    const bar = (from, to, more) => draw("rect", { x: x(from), y, width: Math.max(x(to) - x(from), 3), height: high, rx: 8, ...more });
-    const runs = [item.today, item.tomorrow].filter((advice) => matters(advice) || isRunning(advice));
-    for (const [a, b] of this._freeHours(item)) {
-      if (b > now && a < end) inside.append(bar(Math.max(a, now), Math.min(b, end), { fill: "none", stroke: "var(--run)", "stroke-width": 1.2, "stroke-opacity": .6 }));
-    }
-    for (const run of runs) {
-      const shift = run.latest ? run.latest - run.start : 0;
-      inside.append(draw("rect", { x: x(run.start), y: y + high, width: Math.max(x(run.end) - x(run.start), 3), height: bottom - y - high, fill: "var(--run)", opacity: .055 }));
-      if (shift) inside.append(bar(run.start, run.end + shift, { fill: "var(--run)", opacity: .25 }));
-      inside.append(bar(run.start, run.end, { fill: "var(--run)" }));
-      const words = isRunning(run) ? this._t("runs") : this._time(run.start);
-      const room = x(run.end) - x(run.start);
-      if (room > 44) inside.append(text(x(Math.max(run.start, now)) + 9, words, { class: "on" }));
-      else inside.append(text(Math.min(x(run.end + shift) + 6, width - 34), words, { class: "strong" }));
-    }
-    const any = [item.today, item.tomorrow].some((advice) => ["low_solar", "any_time"].includes(advice?.reason));
-    const name = item.name.length > 22 ? `${item.name.slice(0, 21)}…` : item.name;
-    const label = small ? { x: x(now) + 8, y: top + 12 } : { x: 0, y: y + 17 };
-    svg.append(draw("text", { ...label, class: "strong" }, name));
-    if (!runs.length) svg.append(draw("text", { x: x(now) + 8, y: y + 17 }, this._t(any ? "anyMoment" : item.today || item.tomorrow ? "noMoment" : "unknown")));
+  /** A name and a time at the start of each appliance, in rows so that they never lie on each other. */
+  _flags(humps, x, left, right) {
+    const { now } = this._data;
+    const rows = [];
+    return [...humps].sort((a, b) => a.advice.start - b.advice.start).map((hump) => {
+      const { item, advice } = hump;
+      const name = item.name.length > 18 ? `${item.name.slice(0, 17)}…` : item.name;
+      const words = isRunning(advice) ? `${name} ${this._t("runs")}` : `${this._time(advice.start)} ${name}`;
+      const at = x(Math.max(advice.start, now));
+      const long = words.length * 6.8 + 14;
+      const flip = at + long > right && at - long > left;
+      const [from, to] = flip ? [at - long, at] : [at, at + long];
+      let row = 0;
+      while (rows.some((other) => other.row === row && other.from < to && from < other.to)) row++;
+      rows.push({ row, from, to });
+      return { hump, row, at, flip, words };
+    });
   }
 
   _freeHours({ free }) {
@@ -670,7 +800,7 @@ class WattidePanel extends HTMLElement {
     if (!p) return;
     const { x, y, top, bottom, width } = this._scale;
     const at = x(p.ts + SLOT / 2);
-    this._cursor.append(draw("line", { x1: at, x2: at, y1: top - 6, y2: bottom, stroke: "var(--muted)", "stroke-dasharray": "3 3" }));
+    this._cursor.append(draw("line", { x1: at, x2: at, y1: top, y2: bottom, stroke: "var(--muted)", "stroke-dasharray": "3 3" }));
     for (const [of, color] of [["use", "var(--home)"], ["solar", "var(--sun)"]]) {
       if (p[of] !== null) this._cursor.append(draw("circle", { cx: at, cy: y(p[of]), r: 4.5, fill: color, stroke: "var(--card)", "stroke-width": 2 }));
     }
@@ -679,6 +809,8 @@ class WattidePanel extends HTMLElement {
       el("b", {}, `${this._time(p.ts)}–${this._time(p.ts + SLOT)}, ${this._t(p.measured ? "measured" : "expected")}`),
       ...(this._data.panels ? [row("var(--sun)", this._t("solar"), p.solar)] : []), row("var(--home)", this._t("use"), p.use),
       ...PARTS.filter((kind) => p.parts[kind] !== undefined).map((kind) => row("var(--home)", this._t(kind), p.parts[kind], "fill")),
+      ...this._humps().filter(({ slots, low, high }) => slots.includes(p.ts) && high[slots.indexOf(p.ts)] > low[slots.indexOf(p.ts)])
+        .map(({ item, paint, slots, low, high }) => row(paint, item.name, high[slots.indexOf(p.ts)] - low[slots.indexOf(p.ts)], "fill")),
       ...(pricesDiffer(this._data) && p.price !== undefined ? [el("div", {}, el("span", {}, this._t("price")), el("span", {}, this._money(p.price)))] : []));
     const wide = this._tip.offsetWidth;
     this._tip.style.left = `${at + 14 + wide > width ? Math.max(at - 14 - wide, 0) : at + 14}px`;

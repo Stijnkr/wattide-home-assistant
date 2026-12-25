@@ -34,6 +34,7 @@ async def async_setup_page(hass: HomeAssistant) -> None:
     """What stays the same as long as Home Assistant runs."""
     websocket_api.async_register_command(hass, ws_page)
     websocket_api.async_register_command(hass, ws_started)
+    websocket_api.async_register_command(hass, ws_skip)
     folder = str(Path(__file__).parent / "panel")
     await hass.http.async_register_static_paths([StaticPathConfig(FILES, folder, True)])
 
@@ -92,6 +93,23 @@ async def ws_started(hass: HomeAssistant, connection, msg: dict) -> None:
     connection.send_result(msg["id"])
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "wattide/skip",
+        vol.Required("appliance"): str,
+        vol.Required("skip"): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_skip(hass: HomeAssistant, connection, msg: dict) -> None:
+    coordinator = _coordinator(hass)
+    if coordinator is None or msg["appliance"] not in {load.id for load in coordinator.loads}:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown appliance")
+        return
+    await coordinator.async_skip(msg["appliance"], msg["skip"])
+    connection.send_result(msg["id"])
+
+
 def page(coordinator: WattideCoordinator, now: int) -> dict:
     result = coordinator.data
     tz = dt_util.get_default_time_zone()
@@ -115,13 +133,24 @@ def page(coordinator: WattideCoordinator, now: int) -> dict:
         "end": end,
         "points": [p for p in points if p["ts"] >= now - LEAD - SLOT],
         "days": [_day(points, start, split), _day(points, split, end)],
-        "appliances": [_appliance(load, result) for load in coordinator.loads],
+        "appliances": [
+            _appliance(
+                load,
+                result,
+                load.id in coordinator.own_meters,
+                coordinator.habits[load.id].day_after,
+            )
+            for load in coordinator.loads
+        ],
         "quality": {
             of: {"days": q.days, "error": q.error_kwh, "measured": q.measured_kwh, "good": q.good}
             for of, q in result.quality.items()
         },
         # Prices after this are an estimate. Null when there is nothing to look up.
         "prices_until": result.prices_until,
+        "no_prices": result.no_prices,
+        "week": result.week,
+        "always_on": result.always_on_w and round(result.always_on_w),
         "last_reading": max(result.measured, default=None),
     }
 
@@ -176,6 +205,7 @@ def _day(points: list[dict], start: int, end: int) -> dict:
     return {
         "solar": total(p["solar"] or 0 for p in here),
         "use": total(p["use"] or 0 for p in here),
+        "direct": total(min(p["solar"] or 0, p["use"] or 0) for p in here),
         "solar_measured": total(p["solar"] or 0 for p in past),
         "use_measured": total(p["use"] or 0 for p in past),
         "parts": {
@@ -187,7 +217,7 @@ def _day(points: list[dict], start: int, end: int) -> dict:
     }
 
 
-def _appliance(load: Load, result: Result) -> dict:
+def _appliance(load: Load, result: Result, metered: bool, follows: str | None) -> dict:
     money = not result.battery
     return {
         "id": load.id,
@@ -197,6 +227,18 @@ def _appliance(load: Load, result: Result) -> dict:
         "free": [t.isoformat("minutes") for t in load.free] if load.free else None,
         "today": _advice(result.advice.today.get(load.id), money),
         "tomorrow": _advice(result.advice.tomorrow.get(load.id), money),
+        "waits": {
+            day: {"reason": wait.reason, "until": wait.until and wait.until.isoformat()}
+            for day, waits in result.waits.items()
+            if (wait := waits.get(load.id))
+        },
+        # W per quarter of its programme.
+        "power": [round(w) for w in load.profile_w],
+        "last": result.started.get(load.id),
+        "per_week": result.per_week.get(load.id),
+        "metered": metered,
+        # The appliance that has its turn on an earlier day.
+        "follows": follows,
     }
 
 

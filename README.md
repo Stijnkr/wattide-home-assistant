@@ -17,6 +17,8 @@ Dit is een eerste versie.
 - **Vaste prijs zonder zonnepanelen en zonder gratis uren**: het tijdstip maakt dan niet uit, en dat zegt Wattide ook.
 - **Thuisbatterij**: Wattide houdt je batterij en je verbruik uit elkaar, maar plant de batterij niet. Je ziet geen bedragen, omdat die dan te hoog zouden zijn.
 
+Heb je vier weken aan metingen, dan vergelijkt Wattide wat je met een vast en met een dynamisch contract had betaald. Met bijna een jaar aan metingen zie je ook of een thuisbatterij loont, en wat je er hooguit voor moet betalen. De prijs van je vaste contract vul je op de pagina zelf in.
+
 ## Installeren
 
 Met [HACS](https://hacs.xyz/):
@@ -31,7 +33,8 @@ Zonder HACS: zet de map `custom_components/wattide` in de map `custom_components
 
 1. Kies **Instellingen > Apparaten & diensten > Integratie toevoegen > Wattide** en vul je zonnepanelen en je stroomcontract in. Heb je een warmtepomp of elektrische boiler met een eigen meter in het energiedashboard, kies die dan ook.
 2. Kies bij Wattide **Apparaat toevoegen** voor je wasmachine, droger, vaatwasser of elektrische auto. Duur en verbruik zijn vooraf ingevuld; pas ze aan als je ze weet. Je kunt daar ook uren met gratis stroom invullen.
-3. Wil je een bericht als een apparaat aan kan? Kies dan een telefoon, en zet de melding per apparaat aan.
+3. Was en droog je liever niet op dezelfde dag? Kies bij de droger **Komt na** de wasmachine en zet **Op een andere dag** aan. Vul bij apparaten die niet elke dag draaien het aantal beurten per week in. Heeft een apparaat een eigen energiemeter, kies die dan: Wattide ziet zelf wanneer het draait.
+4. Wil je een bericht als een apparaat aan kan? Kies dan een telefoon, en zet de melding per apparaat aan.
 
 Daarna staat **Wattide** in het menu van Home Assistant. Die pagina zit in de integratie: je hoeft geen kaarten of andere integraties te installeren. Je ziet er wat je wanneer het best aanzet, de zon en het verbruik van vandaag en morgen, en hoe goed de voorspelling was.
 

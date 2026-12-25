@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from .core.measurements import midnight
+from .core.meters import HOUR
 from .core.planner import Prices
 from .core.schemas import SLOT
 
@@ -25,6 +26,7 @@ log = logging.getLogger(__name__)
 VAT = 1.21
 PAST_DAYS = 7
 PUBLISHED = 13  # o'clock
+MOST_DAYS = 28  # that a source gives at once
 # In the Netherlands the low rate also counts all weekend.
 LOW_FROM, LOW_UNTIL = "23:00:00", "07:00:00"
 
@@ -60,6 +62,28 @@ class Market:
                 if until - SLOT in self._known:
                     break
         return self._known
+
+    def past(self, first: date, last: date, tz: ZoneInfo) -> dict[int, float]:
+        """The average price per hour of whole days, or what could be found of them."""
+        best: dict[int, float] = {}
+        for source in (self._energy_charts, self._energy_zero):
+            found: dict[int, float] = {}
+            try:
+                day = first
+                while day <= last:
+                    until = min(day + timedelta(days=MOST_DAYS - 1), last)
+                    found |= source(day, until, tz)
+                    day = until + timedelta(days=1)
+            except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+                log.info("No past prices from %s: %s", source.__name__, type(exc).__name__)
+            if len(found) > len(best):
+                best = found
+            if midnight(last, tz) in found:
+                break
+        by_hour = defaultdict(list)
+        for ts, price in best.items():
+            by_hour[ts // HOUR * HOUR].append(price)
+        return {ts: round(mean(p), 6) for ts, p in sorted(by_hour.items())}
 
     def _ask(self, url: str, params: dict) -> dict:
         answer = self._client.get(url, params=params)

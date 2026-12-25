@@ -83,11 +83,17 @@
             "free_from": "Free power from",
             "free_until": "Free power until",
             "after": "Comes after",
-            "notify": "Message when it's time"
+            "notify": "Message when it's time",
+            "other_day": "On another day than the appliance above",
+            "per_week": "Turns per week",
+            "meter": "Its own energy meter"
           },
           "description": "These values are usual for this kind of appliance. The manual has those of your programme.",
           "data_description": {
-            "earliest_start": "You can leave this empty. The advice can then also be at night."
+            "earliest_start": "You can leave this empty. The advice can then also be at night.",
+            "other_day": "For example: wash today, dry tomorrow.",
+            "per_week": "Then Wattide does not suggest a turn every day. You can leave this empty.",
+            "meter": "With a meter Wattide sees by itself when the appliance runs. Then you need not tap anything."
           }
         }
       }
@@ -249,7 +255,11 @@
               "unknown_sun": "Not known yet how much sun there will be",
               "cheaper": "Power is cheaper then",
               "any_time": "The time hardly matters",
-              "unknown_price": "The prices of power are not known now"
+              "unknown_price": "The prices of power are not known now",
+              "after_first": "The day after the other appliance",
+              "other_first": "This day is for the other appliance",
+              "not_yet": "Ran not long ago",
+              "skipped": "Skipped today"
             }
           },
           "latest_start": {
@@ -291,7 +301,11 @@
               "unknown_sun": "Not known yet how much sun there will be",
               "cheaper": "Power is cheaper then",
               "any_time": "The time hardly matters",
-              "unknown_price": "The prices of power are not known now"
+              "unknown_price": "The prices of power are not known now",
+              "after_first": "The day after the other appliance",
+              "other_first": "This day is for the other appliance",
+              "not_yet": "Ran not long ago",
+              "skipped": "Skipped today"
             }
           },
           "latest_start": {
