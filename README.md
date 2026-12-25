@@ -46,3 +46,7 @@ Elk kwartier komt er een nieuwe voorspelling. Hoe goed die was, zie je na een pa
 ## Meehelpen
 
 De bestanden hier worden gemaakt vanuit een andere repository. Meld fouten en ideeën daarom als [issue](https://github.com/Stijnkr/wattide-home-assistant/issues). Zet er geen adres, locatie of toegangstoken in.
+
+## Licentie
+
+[MIT](LICENSE)
