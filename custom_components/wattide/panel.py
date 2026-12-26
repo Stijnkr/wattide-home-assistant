@@ -154,6 +154,7 @@ def page(coordinator: WattideCoordinator, now: int) -> dict:
                 load.id in coordinator.own_meters,
                 coordinator.habits[load.id].day_after,
             )
+            | _machine(coordinator, load.id)
             for load in coordinator.loads
         ]
         # Nobody has to turn it on, and its meter tells the rest.
@@ -260,6 +261,13 @@ def _appliance(load: Load, result: Result, metered: bool, follows: str | None) -
         # The appliance that has its turn on an earlier day.
         "follows": follows,
     }
+
+
+def _machine(coordinator: WattideCoordinator, of: str) -> dict:
+    """Whether Wattide starts it, and whether someone filled it for that."""
+    if of not in coordinator.starters:
+        return {}
+    return {"machine": {"loaded": of in coordinator.loaded}}
 
 
 def _plug(coordinator: WattideCoordinator, now: int) -> dict | None:

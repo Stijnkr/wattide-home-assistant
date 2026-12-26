@@ -84,15 +84,21 @@ def take_turns(
     now: int,
     prices: Prices | None = None,
     done: Collection[str] = (),
+    loaded: Collection[str] = (),
 ) -> Turns:
-    """`done` had their turn today, and can have one tomorrow."""
+    """`done` had their turn today, and can have one tomorrow. `loaded` were filled by someone, so
+    their turn is the first that comes, whatever the habits say."""
     today = datetime.fromtimestamp(now, tz).date()
     last = {of: datetime.fromtimestamp(ts, tz).date() for of, ts in started.items()}
 
     def ask(which: Sequence[Load]) -> Days:
         return advise_days(which, started, forecast, tz, now, prices)
 
-    waits = {"today": _waits(loads, habits, last, skipped, today)}
+    def wait_on(day: date) -> dict[str, Wait]:
+        found = _waits(loads, habits, last, skipped, day)
+        return {of: wait for of, wait in found.items() if of not in loaded}
+
+    waits = {"today": wait_on(today)}
     waits["today"] |= {of: Wait("done") for of in done}
     busy = {of for of, a in ask(loads).today.items() if a.running}
     for of in busy:
@@ -102,14 +108,16 @@ def take_turns(
         # Tomorrow follows from what is likely to happen today.
         if of not in busy and _worth_it(advice):
             last[of] = today
-    waits["tomorrow"] = _waits(loads, habits, last, skipped, today + timedelta(days=1))
-    if not waits["today"] and not waits["tomorrow"]:
+    waits["tomorrow"] = wait_on(today + timedelta(days=1))
+    if not waits["today"] and not waits["tomorrow"] and not loaded:
         return Turns(first, waits)
     second = ask([load for load in loads if load.id not in waits["tomorrow"]])
     soon = {}
     for load in loads:
         may = [day for day in ("today", "tomorrow") if load.id not in waits[day]]
-        if len(may) == 2 or may == ["today"] and load.id in busy:
+        if load.id in loaded and load.id not in busy and _worth_it(first.today[load.id]):
+            chosen = first.today[load.id]  # nobody wants wet laundry to wait for a sunnier day
+        elif len(may) == 2 or may == ["today"] and load.id in busy:
             chosen = first.soon.get(load.id)
         elif may:
             chosen = (first.today if may == ["today"] else second.tomorrow).get(load.id)

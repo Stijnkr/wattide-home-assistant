@@ -33,6 +33,12 @@ TEXTS = {
         "cheap": "Dan is de stroom goedkoper.",
         "sun": "Naar verwachting komt {share}% van de stroom van je panelen.",
         "button": "Gestart",
+        "load": "Doe hem vol en zet de bediening op afstand aan, dan start Wattide hem.",
+        "began": ("{name} is gestart", "Wattide heeft het gekozen programma aangezet."),
+        "failed": (
+            "{name} is niet gestart",
+            "Starten lukte een half uur lang niet. Kijk of de deur dicht is, of zet hem zelf aan.",
+        ),
     },
     "en": {
         "title": "Start {name}",
@@ -42,6 +48,12 @@ TEXTS = {
         "cheap": "Power is cheaper then.",
         "sun": "About {share}% of its power should come from your panels.",
         "button": "Started",
+        "load": "Fill it and turn on remote control, and Wattide starts it.",
+        "began": ("{name} has started", "Wattide started the programme that you chose."),
+        "failed": (
+            "{name} has not started",
+            "Starting failed for half an hour. Check the door, or start it yourself.",
+        ),
     },
 }
 
@@ -63,6 +75,30 @@ def write(advice: Advice, text: dict[str, str], tz) -> tuple[str, str]:
     return text["title"].format(name=advice.load.name), " ".join(parts)
 
 
+def _texts(hass: HomeAssistant) -> dict:
+    return TEXTS["nl" if hass.config.language == "nl" else "en"]
+
+
+async def async_tell(
+    hass: HomeAssistant, coordinator: WattideCoordinator, of: str, what: str
+) -> None:
+    """What Wattide did with a machine, for who wants messages about it."""
+    entry = coordinator.config_entry
+    phone, sub = entry.data.get("phone"), entry.subentries[of]
+    if not phone or not sub.data.get("notify"):
+        return
+    title, message = (text.format(name=sub.title) for text in _texts(hass)[what])
+    try:
+        await hass.services.async_call(
+            "notify",
+            phone,
+            {"title": title, "message": message, "data": {"tag": f"wattide-{of}"}},
+            blocking=True,
+        )
+    except HomeAssistantError as exc:
+        log.warning("A message could not be sent: %s", exc)
+
+
 @callback
 def async_setup(hass: HomeAssistant, coordinator: WattideCoordinator) -> None:
     entry = coordinator.config_entry
@@ -73,12 +109,14 @@ def async_setup(hass: HomeAssistant, coordinator: WattideCoordinator) -> None:
 
     async def remind(_: datetime) -> None:
         now = int(time.time())
-        text = TEXTS["nl" if hass.config.language == "nl" else "en"]
-        for of in wanted:
+        text = _texts(hass)
+        for of in wanted - coordinator.loaded:  # those start by themselves
             if not coordinator.is_time(of, now) or now - coordinator.last_told(of) < AGAIN:
                 continue
             advice = coordinator.data.advice.soon[of]
             title, message = write(advice, text, dt_util.get_default_time_zone())
+            if of in coordinator.starters:
+                message += " " + text["load"]
             data = {
                 "tag": f"wattide-{of}",
                 "actions": [{"action": ACTION + of, "title": text["button"]}],

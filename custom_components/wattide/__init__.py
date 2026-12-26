@@ -11,6 +11,7 @@ from . import reminders
 from .const import DOMAIN
 from .coordinator import WattideCoordinator
 from .costs_page import async_setup_costs
+from .machine import Machine
 from .panel import async_hide_page, async_setup_page, async_show_page
 from .plug import Plug
 
@@ -33,6 +34,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     reminders.async_setup(hass, coordinator)
     if coordinator.plug:
         Plug(hass, coordinator).async_start()
+    for of in coordinator.starters:
+        Machine(hass, coordinator, entry.subentries[of]).async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await async_show_page(hass)
     return True

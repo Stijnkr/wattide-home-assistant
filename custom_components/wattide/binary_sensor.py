@@ -16,8 +16,25 @@ from .entity import ApplianceEntity, add_appliances
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
     coordinator = entry.runtime_data
     add_appliances(
-        coordinator, async_add_entities, lambda sub: [NowSensor(coordinator, sub, "start_now")]
+        coordinator,
+        async_add_entities,
+        lambda sub: [
+            NowSensor(coordinator, sub, "start_now"),
+            *(
+                [LoadedSensor(coordinator, sub, "loaded")]
+                if sub.subentry_id in coordinator.starters
+                else []
+            ),
+        ],
     )
+
+
+class LoadedSensor(ApplianceEntity, BinarySensorEntity):
+    """Whether it was filled, so that Wattide starts it."""
+
+    @property
+    def is_on(self) -> bool:
+        return self.appliance in self.coordinator.loaded
 
 
 class NowSensor(ApplianceEntity, BinarySensorEntity):

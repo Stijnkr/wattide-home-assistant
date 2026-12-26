@@ -77,7 +77,8 @@
         "reconfigure": "Change appliance"
       },
       "error": {
-        "free_hours": "Fill in both times of the free power."
+        "free_hours": "Fill in both times of the free power.",
+        "cannot_start": "Wattide can't start this device. Choose the washing machine or dryer itself."
       },
       "abort": {
         "reconfigure_successful": "Changed."
@@ -103,14 +104,24 @@
             "notify": "Message when it's time",
             "other_day": "On another day than the appliance above",
             "per_week": "Turns per week",
-            "meter": "Its own energy meter"
+            "meter": "Its own energy meter",
+            "device": "Let Wattide start it"
           },
           "description": "These values are usual for this kind of appliance. The manual has those of your programme.",
           "data_description": {
             "earliest_start": "You can leave this empty. The advice can then also be at night.",
             "other_day": "For example: wash today, dry tomorrow.",
             "per_week": "Then Wattide does not suggest a turn every day. You can leave this empty.",
-            "meter": "With a meter Wattide sees by itself when the appliance runs. Then you need not tap anything."
+            "meter": "With a meter Wattide sees by itself when the appliance runs. Then you need not tap anything.",
+            "device": "Choose your machine, and Wattide starts it at the best moment. Only when you turn on remote control at the machine after filling it, and then once. For now only for Samsung, with the integration LocalThings."
+          }
+        },
+        "programme": {
+          "title": "Programme",
+          "description": "Wattide chooses this programme before the machine starts. Leave it empty to start the programme that is chosen at the machine.",
+          "data": {
+            "programme": "Programme",
+            "temperature": "Temperature"
           }
         }
       }
@@ -448,6 +459,9 @@
     "binary_sensor": {
       "start_now": {
         "name": "Turn on now"
+      },
+      "loaded": {
+        "name": "Ready to start"
       }
     },
     "button": {
@@ -473,6 +487,10 @@
     "boiler_switch": {
       "title": "The plug of the boiler doesn't respond",
       "description": "Wattide wants to switch the boiler, but the plug hasn't followed for half an hour. Check the plug, or the water may stay cold."
+    },
+    "machine": {
+      "title": "{name} does not start",
+      "description": "Wattide tried to start {name} for half an hour. Check whether the door is closed, the programme still exists and the machine can be reached. Then turn remote control off and on again."
     }
   }
 }

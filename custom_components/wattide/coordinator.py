@@ -33,13 +33,14 @@ from .prices import Market, make_prices
 from .quality import Quality, day_ahead, judge
 from .readings import async_preferences, async_read
 from .rhythm import Habit, Turns, Wait, measured_per_week, runs_of, take_turns
+from .starter import Starter
 from .stats import always_on, past_days
 from .turn import Hours, Turn, hours_of
 
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 35
-KEPT = "started", "reminded", "forecasts", "skipped", "boiler"
+KEPT = "started", "reminded", "forecasts", "skipped", "boiler", "starters"
 # How long the plug of a boiler is on every day, at least.
 BOILER_ON = 3
 # How long before the start it is time: enough to walk to the machine.
@@ -106,6 +107,12 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         self.plug: str | None = entry.data.get("boiler_switch")
         self.boiler_on_for = int(entry.data.get("boiler_on", BOILER_ON) * 3600)
         self.turn = Turn()
+        # Choosing the device of an appliance is the permission to start it.
+        self.starters = {
+            load.id: Starter()
+            for load in self.loads
+            if entry.subentries[load.id].data.get("device")
+        }
 
     async def async_start(self) -> None:
         prefs = await async_preferences(self.hass)
@@ -122,6 +129,11 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         self._new_plug = self.plug and self._kept["boiler"].get("plug") != self.plug
         if not self._new_plug:
             self.turn = Turn(**self._kept["boiler"].get("turn", {}))
+        for of in self.starters:
+            kept = self._kept["starters"].get(of, {})
+            # Another machine has nothing to do with what the former one did.
+            if kept.get("device") == self._device(of):
+                self.starters[of] = Starter(**kept["starter"])
         await self.async_config_entry_first_refresh()
 
         async def refresh(_: datetime) -> None:
@@ -180,6 +192,22 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         if write:
             self._save()
 
+    def _device(self, appliance: str) -> str:
+        return self.config_entry.subentries[appliance].data["device"]
+
+    @callback
+    def async_keep_starters(self) -> None:
+        self._kept["starters"] = {
+            of: {"device": self._device(of), "starter": asdict(starter)}
+            for of, starter in self.starters.items()
+        }
+        self._save()
+
+    @property
+    def loaded(self) -> set[str]:
+        """The appliances that someone filled, and that start by themselves."""
+        return {of for of, starter in self.starters.items() if starter.loaded}
+
     def is_time(self, appliance: str, now: float) -> bool:
         """Whether this is the moment to turn it on."""
         advice = self.data.advice.soon.get(appliance)
@@ -223,6 +251,7 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             place,
             tz,
             now,
+            self.loaded,
         )
         result = replace(result, battery=_has(prefs, "battery"))
         self.report("no_readings", now - max(history, default=0) > SILENT)
@@ -240,9 +269,9 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         return result
 
     @callback
-    def report(self, problem: str, there: bool) -> None:
+    def report(self, problem: str, there: bool, about: str = "", name: str = "") -> None:
         """Shows a problem under Settings > Repairs, until it is over."""
-        of = f"{problem}-{self.config_entry.entry_id}"
+        of = f"{problem}-{about or self.config_entry.entry_id}"
         if there:
             ir.async_create_issue(
                 self.hass,
@@ -251,12 +280,13 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
                 is_fixable=False,
                 severity=ir.IssueSeverity.WARNING,
                 translation_key=problem,
+                translation_placeholders={"name": name} if name else None,
             )
         else:
             ir.async_delete_issue(self.hass, DOMAIN, of)
 
     def _calculate(
-        self, history, loads, appliances, meters, place, tz: ZoneInfo, now: int
+        self, history, loads, appliances, meters, place, tz: ZoneInfo, now: int, loaded: set[str]
     ) -> Result:
         today = datetime.fromtimestamp(now, tz).date()
         learned = {}
@@ -295,9 +325,10 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
                 self.turn.day = today.isoformat()
         if boiler and self._switches(now):
             boiler = self._with_plug(boiler, forecast.slots[0], today)
-        planned = self.loads
+        # What is in the machine doesn't wait for another one.
+        planned = [replace(x, after=None) if x.id in loaded else x for x in self.loads]
         if boiler:
-            planned = [*self.loads, boiler.load]
+            planned = [*planned, boiler.load]
             forecast = without(forecast)
             if boiler.started:
                 started[BOILER] = boiler.started
@@ -308,7 +339,9 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         else:
             skipped = self._kept["skipped"]
             done = {BOILER} if boiler and boiler.done else ()
-            turns = take_turns(planned, habits, started, skipped, forecast, tz, now, prices, done)
+            turns = take_turns(
+                planned, habits, started, skipped, forecast, tz, now, prices, done, loaded
+            )
             if boiler and turns.days.tomorrow:
                 forecast = with_plan(forecast, boiler, turns.days)
             else:  # without an idea of the sun there is no plan

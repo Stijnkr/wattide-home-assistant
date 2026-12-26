@@ -1,6 +1,6 @@
 # Wattide voor Home Assistant
 
-Wattide vertelt wanneer je de wasmachine, droger of vaatwasser het best aanzet, zodat je je eigen zonnestroom of de goedkoopste uren gebruikt. Je krijgt per apparaat de beste starttijd voor vandaag en morgen. Wattide geeft advies. Alleen een elektrische boiler kan Wattide zelf schakelen, als jij de stekker ervan kiest.
+Wattide vertelt wanneer je de wasmachine, droger of vaatwasser het best aanzet, zodat je je eigen zonnestroom of de goedkoopste uren gebruikt. Je krijgt per apparaat de beste starttijd voor vandaag en morgen. Wattide geeft advies. Zelf schakelen doet Wattide alleen als jij daar per apparaat voor kiest: een elektrische boiler via een stekker, en een wasmachine of droger van Samsung.
 
 Dit is een eerste versie.
 
@@ -39,9 +39,10 @@ Zonder Marketplace of HACS: zet de map `custom_components/wattide` in de map `cu
    Een warmtepomp volgt het weer en wordt alleen voorspeld.
 2. Kies bij Wattide **Apparaat toevoegen** voor je wasmachine, droger, vaatwasser of elektrische auto. Duur en verbruik zijn vooraf ingevuld; pas ze aan als je ze weet. Je kunt daar ook uren met gratis stroom invullen.
 3. Was en droog je liever niet op dezelfde dag? Kies bij de droger **Komt na** de wasmachine en zet **Op een andere dag** aan. Vul bij apparaten die niet elke dag draaien het aantal beurten per week in. Heeft een apparaat een eigen energiemeter, kies die dan: Wattide ziet zelf wanneer het draait.
-4. Wil je een bericht als een apparaat aan kan? Kies dan een telefoon, en zet de melding per apparaat aan.
+4. Heb je een wasmachine of droger van Samsung met Smart Control? Dan kan Wattide die zelf starten. Zet daarvoor eerst [LocalThings](https://github.com/mbillow/localthings) in Home Assistant, een gratis integratie van een andere maker, en voeg daar je machine toe. Kies die daarna in Wattide bij het apparaat, met het programma en de temperatuur. Doe de was erin, sluit de deur en zet Smart Control aan op het apparaat: Wattide start hem dan één keer, op het beste moment. Zet je Smart Control uit of start je zelf, dan doet Wattide niets. Voor een volgende beurt zet je Smart Control opnieuw aan. Maak na elke droogbeurt het pluizenfilter schoon, en laat de machines liever niet draaien als er niemand thuis is.
+5. Wil je een bericht als een apparaat aan kan? Kies dan een telefoon, en zet de melding per apparaat aan.
 
-Daarna staat **Wattide** in het menu van Home Assistant. Die pagina zit in de integratie: je hoeft geen kaarten of andere integraties te installeren. Je ziet er wat je wanneer het best aanzet, de zon en het verbruik van vandaag en morgen, en hoe goed de voorspelling was.
+Daarna staat **Wattide** in het menu van Home Assistant. Die pagina zit in de integratie: je hoeft er geen kaarten of andere integraties voor te installeren. Je ziet er wat je wanneer het best aanzet, de zon en het verbruik van vandaag en morgen, en hoe goed de voorspelling was.
 
 Verwachte zon in de grafiek van het energiedashboard krijg je door daar bij je zonnepanelen Wattide als voorspelling te kiezen.
 

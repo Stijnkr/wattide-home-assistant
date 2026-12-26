@@ -77,7 +77,8 @@
         "reconfigure": "Apparaat aanpassen"
       },
       "error": {
-        "free_hours": "Vul bij gratis stroom beide tijden in."
+        "free_hours": "Vul bij gratis stroom beide tijden in.",
+        "cannot_start": "Dit apparaat kan Wattide niet starten. Kies de wasmachine of droger zelf."
       },
       "abort": {
         "reconfigure_successful": "Aangepast."
@@ -103,14 +104,24 @@
             "notify": "Melding als het tijd is",
             "other_day": "Op een andere dag dan het apparaat hierboven",
             "per_week": "Aantal beurten per week",
-            "meter": "Eigen energiemeter"
+            "meter": "Eigen energiemeter",
+            "device": "Zelf laten starten"
           },
           "description": "De waarden zijn gebruikelijk voor dit soort apparaat. In de handleiding staan die van jouw programma.",
           "data_description": {
             "earliest_start": "Leeg laten mag, dan kan het advies ook 's nachts zijn.",
             "other_day": "Bijvoorbeeld: vandaag wassen, morgen drogen.",
             "per_week": "Dan stelt Wattide niet elke dag een beurt voor. Leeg laten mag.",
-            "meter": "Met een meter ziet Wattide zelf wanneer het apparaat draait. Dan hoef je niets aan te tikken."
+            "meter": "Met een meter ziet Wattide zelf wanneer het apparaat draait. Dan hoef je niets aan te tikken.",
+            "device": "Kies je machine, dan start Wattide die op het beste moment. Dat gebeurt alleen als je na het vullen de bediening op afstand aanzet op het apparaat, en dan één keer. Nu alleen voor Samsung, met de integratie LocalThings."
+          }
+        },
+        "programme": {
+          "title": "Programma",
+          "description": "Wattide kiest dit programma voordat het apparaat start. Laat je het leeg, dan start het programma dat op het apparaat gekozen is.",
+          "data": {
+            "programme": "Programma",
+            "temperature": "Temperatuur"
           }
         }
       }
@@ -448,6 +459,9 @@
     "binary_sensor": {
       "start_now": {
         "name": "Nu aanzetten"
+      },
+      "loaded": {
+        "name": "Klaar om te starten"
       }
     },
     "button": {
@@ -473,6 +487,10 @@
     "boiler_switch": {
       "title": "De stekker van de boiler reageert niet",
       "description": "Wattide wil de boiler schakelen, maar de stekker doet al een half uur niets. Controleer de stekker, anders kan het water koud blijven."
+    },
+    "machine": {
+      "title": "{name} start niet",
+      "description": "Wattide heeft een half uur lang geprobeerd {name} te starten. Kijk of de deur dicht is, of het programma nog bestaat en of het apparaat bereikbaar is. Zet daarna de bediening op afstand uit en weer aan."
     }
   }
 }

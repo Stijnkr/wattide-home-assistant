@@ -9,11 +9,13 @@ from homeassistant.config_entries import (
     ConfigSubentryFlow,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import selector
 
 from .const import APPLIANCE, DEVICES, DOMAIN, PANELS
 from .coordinator import BOILER_ON, has_solar
 from .core.meters import BridgeRefused, find_sources, list_devices
+from .machine import INTEGRATIONS, find_controls
 from .prices import LOW_FROM, LOW_UNTIL
 from .readings import async_preferences
 
@@ -231,6 +233,7 @@ class PanelsFlow(_PartFlow):
 
 class ApplianceFlow(_PartFlow):
     _kind = "other"
+    _data: dict
 
     async def async_step_user(self, user_input=None):
         """The kind first, because the usual values follow from it."""
@@ -252,9 +255,11 @@ class ApplianceFlow(_PartFlow):
         if user_input is not None:
             if ("free_from" in user_input) != ("free_until" in user_input):
                 errors["base"] = "free_hours"
+            elif (of := user_input.get("device")) and find_controls(self.hass, of) is None:
+                errors["device"] = "cannot_start"
             else:
-                data = {"kind": self._kind, **user_input}
-                return self._finish(data.pop("name"), data)
+                self._data = {"kind": self._kind, **user_input}
+                return await self.async_step_programme()
         minutes, kwh = USUAL[self._kind]
         fields = {
             vol.Required("name"): selector.TextSelector(),
@@ -272,6 +277,10 @@ class ApplianceFlow(_PartFlow):
         fields[vol.Optional("meter")] = selector.EntitySelector(
             selector.EntitySelectorConfig(domain="sensor", device_class="energy")
         )
+        if self._machines():
+            fields[vol.Optional("device")] = selector.DeviceSelector(
+                selector.DeviceSelectorConfig(filter=[{"integration": of} for of in INTEGRATIONS])
+            )
         if self._get_entry().data.get("phone"):
             fields[vol.Required("notify", default=False)] = selector.BooleanSelector()
         times = {"earliest_start": "07:00:00", "ready_by": "23:00:00"}
@@ -282,6 +291,33 @@ class ApplianceFlow(_PartFlow):
                 vol.Schema(fields), user_input or self._known() or new
             ),
             errors=errors,
+        )
+
+    def _machines(self) -> bool:
+        """Whether there is anything that Wattide could start. A chosen one can also be cleared."""
+        devices = dr.async_get(self.hass)
+        return self._known().get("device") is not None or any(
+            dr.async_entries_for_config_entry(devices, entry.entry_id)
+            for of in INTEGRATIONS
+            for entry in self.hass.config_entries.async_entries(of)
+        )
+
+    async def async_step_programme(self, user_input=None):
+        """With which programme Wattide starts it."""
+        device = self._data.get("device")
+        controls = find_controls(self.hass, device) if device else None
+        # This way Home Assistant shows the names that the machine itself has for them.
+        fields = {
+            vol.Optional(of): selector.StateSelector(selector.StateSelectorConfig(entity_id=entity))
+            for of in ("programme", "temperature")
+            if controls and (entity := getattr(controls, of))
+        }
+        if user_input is not None or not fields:
+            data = self._data | (user_input or {})
+            return self._finish(data.pop("name"), data)
+        return self.async_show_form(
+            step_id="programme",
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), self._known()),
         )
 
     def _can_come_after(self) -> dict[str, str]:
