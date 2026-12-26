@@ -12,7 +12,12 @@
           "heat_pump": "Warmtepomp",
           "boiler": "Elektrische boiler",
           "phone": "Telefoon voor meldingen",
-          "contract": "Stroomcontract"
+          "contract": "Stroomcontract",
+          "boiler_from": "Boiler verwarmen vanaf",
+          "boiler_until": "Boiler klaar om"
+        },
+        "data_description": {
+          "boiler_until": "Hiertussen kiest Wattide het beste moment. Laat je beide leeg, dan is het met zonnepanelen tussen 11:00 en 16:00."
         }
       },
       "reconfigure": {
@@ -22,7 +27,12 @@
           "heat_pump": "Warmtepomp",
           "boiler": "Elektrische boiler",
           "phone": "Telefoon voor meldingen",
-          "contract": "Stroomcontract"
+          "contract": "Stroomcontract",
+          "boiler_from": "Boiler verwarmen vanaf",
+          "boiler_until": "Boiler klaar om"
+        },
+        "data_description": {
+          "boiler_until": "Hiertussen kiest Wattide het beste moment. Laat je beide leeg, dan is het met zonnepanelen tussen 11:00 en 16:00."
         }
       },
       "price": {
@@ -259,7 +269,8 @@
               "after_first": "De dag na het andere apparaat",
               "other_first": "Deze dag is voor het andere apparaat",
               "not_yet": "Draaide kort geleden nog",
-              "skipped": "Vandaag overgeslagen"
+              "skipped": "Vandaag overgeslagen",
+              "done": "Is vandaag al opgewarmd"
             }
           },
           "latest_start": {
@@ -305,7 +316,102 @@
               "after_first": "De dag na het andere apparaat",
               "other_first": "Deze dag is voor het andere apparaat",
               "not_yet": "Draaide kort geleden nog",
-              "skipped": "Vandaag overgeslagen"
+              "skipped": "Vandaag overgeslagen",
+              "done": "Is vandaag al opgewarmd"
+            }
+          },
+          "latest_start": {
+            "name": "Uiterlijk starten"
+          },
+          "ready": {
+            "name": "Klaar"
+          },
+          "solar_share": {
+            "name": "Deel van de zon (%)"
+          },
+          "paid_kwh": {
+            "name": "Van het net (kWh)"
+          },
+          "cost": {
+            "name": "Kosten (€)"
+          },
+          "saves": {
+            "name": "Goedkoper dan gemiddeld (€)"
+          },
+          "price_known": {
+            "name": "Prijzen staan vast"
+          }
+        }
+      },
+      "boiler_start_today": {
+        "name": "Boiler start vandaag",
+        "state_attributes": {
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "more_solar": "Dan is er de meeste zon",
+              "free_hours": "Dan is de stroom gratis",
+              "start_now": "Nu is het beste moment",
+              "before_next": "Dan kan het volgende apparaat op tijd",
+              "low_solar": "Weinig zon, het tijdstip maakt weinig uit",
+              "no_window": "Past niet meer tussen de ingestelde tijden",
+              "running": "Is nu bezig",
+              "unknown_sun": "Nog niet bekend hoeveel zon er komt",
+              "cheaper": "Dan is de stroom goedkoper",
+              "any_time": "Het tijdstip maakt weinig uit",
+              "unknown_price": "De stroomprijzen zijn nu niet bekend",
+              "after_first": "De dag na het andere apparaat",
+              "other_first": "Deze dag is voor het andere apparaat",
+              "not_yet": "Draaide kort geleden nog",
+              "skipped": "Vandaag overgeslagen",
+              "done": "Is vandaag al opgewarmd"
+            }
+          },
+          "latest_start": {
+            "name": "Uiterlijk starten"
+          },
+          "ready": {
+            "name": "Klaar"
+          },
+          "solar_share": {
+            "name": "Deel van de zon (%)"
+          },
+          "paid_kwh": {
+            "name": "Van het net (kWh)"
+          },
+          "cost": {
+            "name": "Kosten (€)"
+          },
+          "saves": {
+            "name": "Goedkoper dan gemiddeld (€)"
+          },
+          "price_known": {
+            "name": "Prijzen staan vast"
+          }
+        }
+      },
+      "boiler_start_tomorrow": {
+        "name": "Boiler start morgen",
+        "state_attributes": {
+          "reason": {
+            "name": "Reden",
+            "state": {
+              "more_solar": "Dan is er de meeste zon",
+              "free_hours": "Dan is de stroom gratis",
+              "start_now": "Nu is het beste moment",
+              "before_next": "Dan kan het volgende apparaat op tijd",
+              "low_solar": "Weinig zon, het tijdstip maakt weinig uit",
+              "no_window": "Past niet meer tussen de ingestelde tijden",
+              "running": "Is nu bezig",
+              "unknown_sun": "Nog niet bekend hoeveel zon er komt",
+              "cheaper": "Dan is de stroom goedkoper",
+              "any_time": "Het tijdstip maakt weinig uit",
+              "unknown_price": "De stroomprijzen zijn nu niet bekend",
+              "after_first": "De dag na het andere apparaat",
+              "other_first": "Deze dag is voor het andere apparaat",
+              "not_yet": "Draaide kort geleden nog",
+              "skipped": "Vandaag overgeslagen",
+              "done": "Is vandaag al opgewarmd"
             }
           },
           "latest_start": {

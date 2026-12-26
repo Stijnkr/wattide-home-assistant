@@ -29,6 +29,7 @@ USUAL = {
 # These make noise and shouldn't run while everybody sleeps, unless someone clears the times.
 BY_DAY = {"washing_machine", "dryer", "dishwasher"}
 PHONE = "mobile_app_"
+BOILER_HOURS = "boiler_from", "boiler_until"
 
 
 def _number(low: float, high: float, step: float | str, unit: str) -> selector.NumberSelector:
@@ -72,6 +73,7 @@ async def _home_fields(hass: HomeAssistant, prefs) -> dict:
         fields[vol.Optional("inverter_max_w")] = _number(1, 1_000_000, 1, "W")
     if devices := list_devices(prefs):
         fields |= {vol.Optional(kind): _choice(devices) for kind in DEVICES}
+        fields |= {vol.Optional(of): selector.TimeSelector() for of in BOILER_HOURS}
     phones = {
         name: name.removeprefix(PHONE).replace("_", " ").capitalize()
         for name in sorted(hass.services.async_services_for_domain("notify"))

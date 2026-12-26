@@ -19,7 +19,7 @@ const TEXTS = {
     moments: "Vandaag en morgen", plan: "Planning", solar: "Zon", use: "Verbruik", surplus: "Zon over", auto: "{names}, gaat vanzelf", freeHours: "Gratis voor {names}",
     measured: "gemeten", expected: "verwacht",
     whenNow: "Nu", whenAny: "Elk moment", whenNever: "Past niet", whenTomorrow: "Liever morgen", whenRuns: "Draait", whenNot: "Niet", runs: "draait",
-    after_first: "een dag na {name}", other_first: "dan {name}", wash: "de was", dry: "drogen", not_yet: "draaide {when} nog", not_yet_until: "weer vanaf {when}", skipped: "overgeslagen",
+    after_first: "een dag na {name}", other_first: "dan {name}", wash: "de was", dry: "drogen", not_yet: "draaide {when} nog", not_yet_until: "weer vanaf {when}", skipped: "overgeslagen", done: "vandaag al opgewarmd", whenDone: "Klaar",
     skip: "Vandaag niet", unskip: "Toch vandaag", skipOf: "{name} vandaag niet", unskipOf: "{name} toch vandaag", last: "Laatst aan: {when}", often: "ongeveer {times} keer per week",
     then: "Morgen om {time}: {name}.",
     latest: "uiterlijk {time}", untilTime: "tot {time}",
@@ -52,7 +52,7 @@ const TEXTS = {
     moments: "Today and tomorrow", plan: "Plan", solar: "Solar", use: "Use", surplus: "Solar left", auto: "{names}, runs by itself", freeHours: "Free for {names}",
     measured: "measured", expected: "expected",
     whenNow: "Now", whenAny: "Any moment", whenNever: "Doesn't fit", whenTomorrow: "Better tomorrow", whenRuns: "Running", whenNot: "No", runs: "running",
-    after_first: "the day after {name}", other_first: "{name} that day", wash: "washing", dry: "drying", not_yet: "ran {when}", not_yet_until: "again from {when}", skipped: "skipped",
+    after_first: "the day after {name}", other_first: "{name} that day", wash: "washing", dry: "drying", not_yet: "ran {when}", not_yet_until: "again from {when}", skipped: "skipped", done: "warm already today", whenDone: "Done",
     skip: "Not today", unskip: "Today after all", skipOf: "{name} not today", unskipOf: "{name} today after all", last: "Last started: {when}", often: "about {times} times a week",
     then: "Tomorrow at {time}: {name}.",
     latest: "{time} at the latest", untilTime: "until {time}",
@@ -72,7 +72,7 @@ const TEXTS = {
   },
 };
 
-const ICONS = { washing_machine: "mdi:washing-machine", dryer: "mdi:tumble-dryer", dishwasher: "mdi:dishwasher", car: "mdi:car-electric", other: "mdi:power-plug" };
+const ICONS = { washing_machine: "mdi:washing-machine", dryer: "mdi:tumble-dryer", dishwasher: "mdi:dishwasher", car: "mdi:car-electric", boiler: "mdi:water-boiler", other: "mdi:power-plug" };
 const PARTS = ["heat_pump", "boiler"];
 const SETTINGS = "/config/integrations/integration/wattide";
 const SLOT = 900;
@@ -194,13 +194,16 @@ const isCheap = (a) => a.reason === "cheaper" || (a.reason === "start_now" && a.
 const lacksPrices = ({ no_prices: none }) => !!none;
 /** With one price all day a line adds nothing. */
 const pricesDiffer = ({ points }) => new Set(points.map((p) => p.price).filter((price) => price !== undefined && price !== null)).size > 1;
+/** Heats once a day whatever happens, so its time counts on a grey day too, and nobody has to turn it on. */
+const isBoiler = (item) => item.kind === "boiler";
+const shown = (item, advice) => matters(advice) || isRunning(advice) || (isBoiler(item) && advice?.start !== undefined);
 const color = (i) => `var(--a${i % 5})`;
 const add = (sum, more) => sum + more;
 
 /** Tomorrow is clearly better, and nothing today depends on it. */
 function better(item, all) {
   const { today, tomorrow } = item;
-  if (item.waits.today || item.waits.tomorrow) return false;
+  if (isBoiler(item) || item.waits.today || item.waits.tomorrow) return false;
   if (!today || today.follows_run || matters(today) || isRunning(today) || !matters(tomorrow)) return false;
   // Wet laundry can't wait for the dryer until tomorrow, so what belongs together waits together.
   const pair = all.filter((other) => other !== item && (other.after === item.id || other.id === item.after));
@@ -301,7 +304,9 @@ class WattidePanel extends HTMLElement {
   async _load() {
     if (!this._hass) return;
     try {
-      this._data = await this._hass.callWS({ type: "wattide/page" });
+      const data = await this._hass.callWS({ type: "wattide/page" });
+      for (const item of data.appliances) if (isBoiler(item)) item.name = this._t("boiler");
+      this._data = data;
       this._failed = false;
     } catch {
       this._failed = true; // what is on the screen stays there
@@ -434,7 +439,10 @@ class WattidePanel extends HTMLElement {
   /** The answer in one sentence: what to do first, or that it doesn't matter. */
   _hero(data) {
     const say = (title, ...body) => el("header", { class: "hero" }, el("h1", {}, title), body.filter(Boolean).length > 0 && el("p", {}, body.filter(Boolean).join(" ")));
-    const { appliances: all, now, source } = data;
+    const { now, source } = data;
+    // What people have to do comes first. The boiler only when there is nothing else.
+    const byHand = data.appliances.filter((item) => !isBoiler(item));
+    const all = byHand.length ? byHand : data.appliances;
     if (!all.length) {
       const hero = say(this._t("add"), this._t("addBody"));
       if (this._hass.user?.is_admin) hero.append(this._link({ class: "go", href: SETTINGS }, this._t("addAction")));
@@ -473,7 +481,7 @@ class WattidePanel extends HTMLElement {
 
   /** What comes first is on top. */
   _order({ appliances, end }) {
-    const first = (item) => [item.today, item.tomorrow].find((advice) => matters(advice) || isRunning(advice))?.start ?? end;
+    const first = (item) => [item.today, item.tomorrow].find((advice) => shown(item, advice))?.start ?? end;
     return [...appliances].sort((a, b) => first(a) - first(b));
   }
 
@@ -491,7 +499,7 @@ class WattidePanel extends HTMLElement {
       el("div", { class: "name" }, el("ha-icon", { icon: ICONS[item.kind] ?? ICONS.other }), el("div", {}, item.name, about.map((text) => el("small", {}, text)))),
       el("div", {}, el("small", {}, this._t("today")), this._when(item, item.today, data, waits, item.waits.today)),
       el("div", {}, el("small", {}, this._t("tomorrow")), this._when(item, item.tomorrow, data, false, item.waits.tomorrow)),
-      el("div", { class: "acts" },
+      !isBoiler(item) && el("div", { class: "acts" },
         !(running && item.metered) && button(running ? "undo" : "started", () => this._tell(item, !running)),
         !running && (skipped || !item.waits.today) && button(skipped ? "unskip" : "skip", () => this._skip(item, !skipped))),
       this._error === item.id && el("p", { class: "muted", role: "alert" }, this._t("error")));
@@ -511,12 +519,15 @@ class WattidePanel extends HTMLElement {
   /** A time, or that any time will do, with the reason in a few words. */
   _when(item, advice, data, waits, wait) {
     const say = (soft, answer, ...why) => [el("div", { class: `when num${soft ? " soft" : ""}` }, answer), ...why.filter(Boolean).map((text) => el("div", { class: "muted num" }, text))];
-    if (wait) return say(true, this._t("whenNot"), this._wait(item, data, wait));
+    if (wait) return say(true, this._t(wait.reason === "done" ? "whenDone" : "whenNot"), this._wait(item, data, wait));
     if (!advice) return say(true, this._t("unknown"), lacksPrices(data) && this._t("whyPrices"));
     if (isRunning(advice)) return say(false, this._t("whenRuns"), this._t("untilTime", { time: this._time(advice.end) }));
     if (waits) return say(true, this._t("whenTomorrow"), this._t(isCheap(item.tomorrow) ? "whyCheaper" : usesFree(item.tomorrow) ? "whyTomorrowFree" : "whyTomorrowSolar"));
     if (advice.start === undefined) return say(true, this._t("whenNever"), this._t("whyWindow"));
-    if (!matters(advice)) return say(true, this._t("whenAny"), this._t(advice.reason === "low_solar" && data.panels ? "whyDark" : "whySame"));
+    if (!matters(advice)) {
+      const why = this._t(advice.reason === "low_solar" && data.panels ? "whyDark" : "whySame");
+      return isBoiler(item) ? say(false, this._time(advice.start), why) : say(true, this._t("whenAny"), why);
+    }
     const next = advice.reason === "before_next" && data.appliances.find(({ after }) => after === item.id);
     return say(false, advice.start - data.now < SLOT ? this._t("whenNow") : this._time(advice.start),
       advice.latest - advice.start >= SLOT && this._t("latest", { time: this._time(advice.latest) }),
@@ -593,7 +604,8 @@ class WattidePanel extends HTMLElement {
 
   _keys({ points, appliances, now, panels }) {
     const key = (kind, paint, text) => el("span", { class: "key" }, el("i", { class: kind, style: { "--c": paint } }), text);
-    const names = PARTS.filter((kind) => points.some((p) => p.parts[kind])).map((kind, i) => (i ? this._t(kind).toLowerCase() : this._t(kind)));
+    const planned = appliances.some(isBoiler);
+    const names = PARTS.filter((kind) => !(planned && kind === "boiler") && points.some((p) => p.parts[kind])).map((kind, i) => (i ? this._t(kind).toLowerCase() : this._t(kind)));
     const free = appliances.filter((item) => item.free).map(({ name }) => name.toLowerCase());
     return el("div", { class: "keys" },
       panels && key("", "var(--sun)", this._t("solar")), key("", "var(--home)", this._t("use")),
@@ -603,15 +615,18 @@ class WattidePanel extends HTMLElement {
       key("dash", "var(--muted)", this._t("expected")));
   }
 
+  /** What the planned boiler takes. It has a line of its own, so the others leave it out. */
+  _boiler(p) { return this._data.appliances.some(isBoiler) ? p.parts.boiler ?? 0 : 0; }
+
   /** What each appliance adds to the use, quarter by quarter, on top of those before it. */
   _humps() {
     const around = 3 * SLOT; // so that it rises and falls
     const { appliances, points, now, end } = this._data;
-    const base = new Map(points.map((p) => [p.ts, p.use ?? 0]));
+    const base = new Map(points.map((p) => [p.ts, Math.max((p.use ?? 0) - this._boiler(p), 0)]));
     const found = [];
     appliances.forEach((item, i) => {
       for (const advice of [item.today, item.tomorrow]) {
-        if (!matters(advice) && !isRunning(advice)) continue;
+        if (!shown(item, advice)) continue;
         if (advice === item.today && better(item, appliances)) continue;
         const slots = points.filter((p) => !p.measured && p.ts + SLOT > now && p.ts >= advice.start - around && p.ts < advice.end + around && p.ts < end).map((p) => p.ts);
         if (slots.length < 2) continue;
@@ -680,11 +695,14 @@ class WattidePanel extends HTMLElement {
       const under = piece.map(([ts], n) => [over[n][0], y(low(ts))]).reverse();
       return `${curve(over)}L${curve(under).slice(1)}Z`;
     };
-    const soft = { solar: smooth(points.map((p) => p.solar)), use: smooth(points.map((p) => p.use)) };
+    const soft = { solar: smooth(points.map((p) => p.solar)), use: smooth(points.map((p) => (p.use === null || p.measured ? p.use : Math.max(p.use - this._boiler(p), 0)))) };
     const drawn = points.map((p, i) => (p.measured ? p : { ...p, solar: soft.solar[i], use: soft.use[i] }));
     const byTime = new Map(drawn.map((p) => [p.ts, p]));
     // The use of devices that nobody switches on
-    const automatic = (p) => (Object.keys(p.parts).length ? Math.min(Object.values(p.parts).reduce(add, 0), p.use ?? Infinity) : null);
+    const automatic = (p) => (Object.keys(p.parts).length ? Math.min(Object.values(p.parts).reduce(add, 0) - this._boiler(p), p.use ?? Infinity) : null);
+    // What the boiler took already
+    const heated = (p) => (p.measured && p.use !== null && this._boiler(p) >= 100 ? p.use : null);
+    for (const piece of pieces(points, heated)) inside.append(draw("path", { d: area(piece, (ts) => Math.max(byTime.get(ts).use - this._boiler(byTime.get(ts)), 0)), fill: color(appliances.findIndex(isBoiler)), opacity: .28 }));
     for (const piece of pieces(drawn, automatic)) inside.append(draw("path", { d: area(piece, () => 0), fill: "var(--home)", opacity: .2 }));
     for (const piece of pieces(drawn, (p) => (p.solar === null || p.use === null ? null : Math.max(p.solar, p.use)))) {
       if (piece.some(([ts, watts]) => watts > byTime.get(ts).use)) inside.append(draw("path", { d: area(piece, (ts) => byTime.get(ts).use), fill: "url(#sun)" }));
@@ -808,7 +826,7 @@ class WattidePanel extends HTMLElement {
     this._tip.replaceChildren(
       el("b", {}, `${this._time(p.ts)}–${this._time(p.ts + SLOT)}, ${this._t(p.measured ? "measured" : "expected")}`),
       ...(this._data.panels ? [row("var(--sun)", this._t("solar"), p.solar)] : []), row("var(--home)", this._t("use"), p.use),
-      ...PARTS.filter((kind) => p.parts[kind] !== undefined).map((kind) => row("var(--home)", this._t(kind), p.parts[kind], "fill")),
+      ...PARTS.filter((kind) => p.parts[kind] !== undefined && (p.measured || kind !== "boiler" || !this._boiler(p))).map((kind) => row("var(--home)", this._t(kind), p.parts[kind], "fill")),
       ...this._humps().filter(({ slots, low, high }) => slots.includes(p.ts) && high[slots.indexOf(p.ts)] > low[slots.indexOf(p.ts)])
         .map(({ item, paint, slots, low, high }) => row(paint, item.name, high[slots.indexOf(p.ts)] - low[slots.indexOf(p.ts)], "fill")),
       ...(pricesDiffer(this._data) && p.price !== undefined ? [el("div", {}, el("span", {}, this._t("price")), el("span", {}, this._money(p.price)))] : []));

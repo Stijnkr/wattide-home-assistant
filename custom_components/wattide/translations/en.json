@@ -12,7 +12,12 @@
           "heat_pump": "Heat pump",
           "boiler": "Electric boiler",
           "phone": "Phone for messages",
-          "contract": "Power contract"
+          "contract": "Power contract",
+          "boiler_from": "Heat the boiler from",
+          "boiler_until": "Boiler ready by"
+        },
+        "data_description": {
+          "boiler_until": "Wattide picks the best moment in between. Leave both empty for 11:00 to 16:00 when you have solar panels."
         }
       },
       "reconfigure": {
@@ -22,7 +27,12 @@
           "heat_pump": "Heat pump",
           "boiler": "Electric boiler",
           "phone": "Phone for messages",
-          "contract": "Power contract"
+          "contract": "Power contract",
+          "boiler_from": "Heat the boiler from",
+          "boiler_until": "Boiler ready by"
+        },
+        "data_description": {
+          "boiler_until": "Wattide picks the best moment in between. Leave both empty for 11:00 to 16:00 when you have solar panels."
         }
       },
       "price": {
@@ -259,7 +269,8 @@
               "after_first": "The day after the other appliance",
               "other_first": "This day is for the other appliance",
               "not_yet": "Ran not long ago",
-              "skipped": "Skipped today"
+              "skipped": "Skipped today",
+              "done": "Is warm already today"
             }
           },
           "latest_start": {
@@ -305,7 +316,102 @@
               "after_first": "The day after the other appliance",
               "other_first": "This day is for the other appliance",
               "not_yet": "Ran not long ago",
-              "skipped": "Skipped today"
+              "skipped": "Skipped today",
+              "done": "Is warm already today"
+            }
+          },
+          "latest_start": {
+            "name": "Latest start"
+          },
+          "ready": {
+            "name": "Ready"
+          },
+          "solar_share": {
+            "name": "Share from the sun (%)"
+          },
+          "paid_kwh": {
+            "name": "From the grid (kWh)"
+          },
+          "cost": {
+            "name": "Cost (€)"
+          },
+          "saves": {
+            "name": "Cheaper than average (€)"
+          },
+          "price_known": {
+            "name": "Prices are certain"
+          }
+        }
+      },
+      "boiler_start_today": {
+        "name": "Boiler starts today",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "more_solar": "Most sun at that time",
+              "free_hours": "Power is free then",
+              "start_now": "Now is the best time",
+              "before_next": "So the next appliance is on time",
+              "low_solar": "Little sun, the time hardly matters",
+              "no_window": "Doesn't fit between the allowed times",
+              "running": "Running now",
+              "unknown_sun": "Not known yet how much sun there will be",
+              "cheaper": "Power is cheaper then",
+              "any_time": "The time hardly matters",
+              "unknown_price": "The prices of power are not known now",
+              "after_first": "The day after the other appliance",
+              "other_first": "This day is for the other appliance",
+              "not_yet": "Ran not long ago",
+              "skipped": "Skipped today",
+              "done": "Is warm already today"
+            }
+          },
+          "latest_start": {
+            "name": "Latest start"
+          },
+          "ready": {
+            "name": "Ready"
+          },
+          "solar_share": {
+            "name": "Share from the sun (%)"
+          },
+          "paid_kwh": {
+            "name": "From the grid (kWh)"
+          },
+          "cost": {
+            "name": "Cost (€)"
+          },
+          "saves": {
+            "name": "Cheaper than average (€)"
+          },
+          "price_known": {
+            "name": "Prices are certain"
+          }
+        }
+      },
+      "boiler_start_tomorrow": {
+        "name": "Boiler starts tomorrow",
+        "state_attributes": {
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "more_solar": "Most sun at that time",
+              "free_hours": "Power is free then",
+              "start_now": "Now is the best time",
+              "before_next": "So the next appliance is on time",
+              "low_solar": "Little sun, the time hardly matters",
+              "no_window": "Doesn't fit between the allowed times",
+              "running": "Running now",
+              "unknown_sun": "Not known yet how much sun there will be",
+              "cheaper": "Power is cheaper then",
+              "any_time": "The time hardly matters",
+              "unknown_price": "The prices of power are not known now",
+              "after_first": "The day after the other appliance",
+              "other_first": "This day is for the other appliance",
+              "not_yet": "Ran not long ago",
+              "skipped": "Skipped today",
+              "done": "Is warm already today"
             }
           },
           "latest_start": {

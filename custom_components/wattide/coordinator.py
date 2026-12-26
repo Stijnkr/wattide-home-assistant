@@ -20,6 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
+from .boiler import BOILER, SUNNY, find_boiler, with_plan, without
 from .const import APPLIANCE, DEVICES, DOMAIN, PANELS, PAST_WEATHER_URL, WEATHER_URL
 from .core.forecast import Measured
 from .core.measurements import midnight
@@ -70,6 +71,9 @@ class Result:
     no_prices: bool = False
     week: list[dict] = field(default_factory=list)
     always_on_w: float | None = None
+    # The boiler, when its heating can be planned, and the forecast as it heats without that plan.
+    boiler: Load | None = None
+    unplanned: Forecast | None = None
 
 
 class WattideCoordinator(DataUpdateCoordinator[Result]):
@@ -193,7 +197,7 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         result = replace(result, battery=_has(prefs, "battery"))
         self._report("no_readings", now - max(history, default=0) > SILENT)
         self._report("no_prices", self.market is not None and result.prices is None)
-        if ahead := day_ahead(result.forecast, tz, now):
+        if ahead := day_ahead(result.unplanned, tz, now):
             day, series = ahead
             self._kept["forecasts"][day] = series
             oldest = (
@@ -247,12 +251,29 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         quarters = range(recent, forecast.slots[-1] + SLOT, SLOT)
         prices = make_prices(self.config_entry.data, quarters, market, tz)
         started, habits = self._seen(appliances, now)
+        unplanned = forecast
+        boiler = None
+        # With one price and no panels, no time is better than another.
+        if BOILER in learned and (self.panels or self._price_changes()):
+            boiler = find_boiler(forecast, loads[BOILER], self._boiler_hours(), tz, now)
+        planned = self.loads
+        if boiler:
+            planned = [*self.loads, boiler.load]
+            forecast = without(forecast)
+            if boiler.started:
+                started[BOILER] = boiler.started
         if self.market and prices is None:
             # With prices that change, advice on the sun alone can be the wrong way round.
             turns = Turns(Days({}, {}, {}))
+            forecast, boiler = unplanned, None
         else:
             skipped = self._kept["skipped"]
-            turns = take_turns(self.loads, habits, started, skipped, forecast, tz, now, prices)
+            done = {BOILER} if boiler and boiler.done else ()
+            turns = take_turns(planned, habits, started, skipped, forecast, tz, now, prices, done)
+            if boiler and turns.days.tomorrow:
+                forecast = with_plan(forecast, boiler, turns.days)
+            else:  # without an idea of the sun there is no plan
+                forecast, boiler = unplanned, None
         return Result(
             now,
             forecast,
@@ -268,7 +289,17 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             no_prices=self.market is not None and prices is None,
             week=past_days(history, loads, tz, now),
             always_on_w=always_on(history, loads, tz, now),
+            boiler=boiler and boiler.load,
+            unplanned=unplanned,
         )
+
+    def _price_changes(self) -> bool:
+        return self.config_entry.data.get("contract", "fixed") != "fixed"
+
+    def _boiler_hours(self) -> tuple[clock | None, clock | None]:
+        """Between which times the boiler may heat."""
+        chosen = tuple(_at(self.config_entry.data.get(f"boiler_{of}")) for of in ("from", "until"))
+        return SUNNY if chosen == (None, None) and self.panels else chosen
 
     def _seen(self, appliances, now: int) -> tuple[dict[str, int], dict[str, Habit]]:
         """What people said and what the meters of appliances show, put together."""
@@ -292,23 +323,24 @@ def has_solar(prefs: Mapping) -> bool:
     return _has(prefs, "solar")
 
 
-def _appliances(entry: ConfigEntry) -> list[Load]:
-    def at(text: str | None) -> clock | None:
-        return clock.fromisoformat(text) if text else None
+def _at(text: str | None) -> clock | None:
+    return clock.fromisoformat(text) if text else None
 
+
+def _appliances(entry: ConfigEntry) -> list[Load]:
     found = []
     for sub in entry.subentries.values():
         if sub.subentry_type != APPLIANCE:
             continue
         data = sub.data
-        free = at(data.get("free_from")), at(data.get("free_until"))
+        free = _at(data.get("free_from")), _at(data.get("free_until"))
         found.append(
             Load(
                 sub.subentry_id,
                 sub.title,
                 programme(data["kind"], int(data["duration_min"]), data["energy_kwh"]),
-                at(data.get("earliest_start")),
-                at(data.get("ready_by")),
+                _at(data.get("earliest_start")),
+                _at(data.get("ready_by")),
                 data["kind"],
                 free if all(free) else None,
                 # On another day they are not planned together.

@@ -141,7 +141,9 @@ def page(coordinator: WattideCoordinator, now: int) -> dict:
                 coordinator.habits[load.id].day_after,
             )
             for load in coordinator.loads
-        ],
+        ]
+        # Nobody has to turn it on, and its meter tells the rest.
+        + [_appliance(load, result, True, None) for load in (result.boiler,) if load],
         "quality": {
             of: {"days": q.days, "error": q.error_kwh, "measured": q.measured_kwh, "good": q.good}
             for of, q in result.quality.items()

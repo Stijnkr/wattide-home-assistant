@@ -10,6 +10,7 @@ from homeassistant.const import EntityCategory, UnitOfEnergy
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .boiler import BOILER
 from .const import DEVICES
 from .coordinator import WattideCoordinator, advice_of
 from .core.forecast import SLOT_HOURS
@@ -28,6 +29,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         async_add_entities,
         lambda sub: [StartSensor(coordinator, sub, day) for day in ("today", "tomorrow")],
     )
+    if entry.data.get(BOILER):
+        async_add_entities(BoilerSensor(coordinator, day) for day in ("today", "tomorrow"))
 
 
 class EnergySensor(HomeEntity, SensorEntity):
@@ -84,12 +87,12 @@ class ErrorSensor(EnergySensor):
         }
 
 
-class StartSensor(ApplianceEntity, SensorEntity):
-    _attr_device_class = SensorDeviceClass.TIMESTAMP
+class _Start(SensorEntity):
+    """When something starts on a day, with the reason."""
 
-    def __init__(self, coordinator: WattideCoordinator, sub, day: str) -> None:
-        super().__init__(coordinator, sub, f"start_{day}")
-        self._day = day
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _day: str
+    appliance: str
 
     @property
     def _advice(self):
@@ -128,6 +131,20 @@ class StartSensor(ApplianceEntity, SensorEntity):
             if until := self.coordinator.data.prices_until:
                 found["price_known"] = advice.best.end <= until
         return found
+
+
+class StartSensor(_Start, ApplianceEntity):
+    def __init__(self, coordinator: WattideCoordinator, sub, day: str) -> None:
+        super().__init__(coordinator, sub, f"start_{day}")
+        self._day = day
+
+
+class BoilerSensor(_Start, HomeEntity):
+    appliance = BOILER
+
+    def __init__(self, coordinator: WattideCoordinator, day: str) -> None:
+        super().__init__(coordinator, f"boiler_start_{day}")
+        self._day = day
 
 
 def _iso(ts: int) -> str:

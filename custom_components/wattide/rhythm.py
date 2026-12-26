@@ -6,7 +6,7 @@ doesn't wash every day, and some don't want to wash and dry on the same one.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -37,7 +37,8 @@ class Wait:
     """Why an appliance has no turn on a day."""
 
     # "after_first": a day after the other one, "other_first": the other one has this day,
-    # "not_yet": it had its turn not long ago, or "skipped" by someone.
+    # "not_yet": it had its turn not long ago, "done": a boiler that is warm,
+    # or "skipped" by someone.
     reason: str
     until: date | None = None
 
@@ -82,7 +83,9 @@ def take_turns(
     tz: ZoneInfo,
     now: int,
     prices: Prices | None = None,
+    done: Collection[str] = (),
 ) -> Turns:
+    """`done` had their turn today, and can have one tomorrow."""
     today = datetime.fromtimestamp(now, tz).date()
     last = {of: datetime.fromtimestamp(ts, tz).date() for of, ts in started.items()}
 
@@ -90,6 +93,7 @@ def take_turns(
         return advise_days(which, started, forecast, tz, now, prices)
 
     waits = {"today": _waits(loads, habits, last, skipped, today)}
+    waits["today"] |= {of: Wait("done") for of in done}
     busy = {of for of, a in ask(loads).today.items() if a.running}
     for of in busy:
         waits["today"].pop(of, None)
