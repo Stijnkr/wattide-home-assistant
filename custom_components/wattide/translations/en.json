@@ -105,7 +105,8 @@
             "other_day": "On another day than the appliance above",
             "per_week": "Turns per week",
             "meter": "Its own energy meter",
-            "device": "Let Wattide start it"
+            "device": "Let Wattide start it",
+            "delay": "Delay button on the appliance"
           },
           "description": "These values are usual for this kind of appliance. The manual has those of your programme.",
           "data_description": {
@@ -113,7 +114,8 @@
             "other_day": "For example: wash today, dry tomorrow.",
             "per_week": "Then Wattide does not suggest a turn every day. You can leave this empty.",
             "meter": "With a meter Wattide sees by itself when the appliance runs. Then you need not tap anything.",
-            "device": "Choose your machine, and Wattide starts it at the best moment. Only when you turn on remote control at the machine after filling it, and then once. For now only for Samsung, with the integration LocalThings."
+            "device": "Choose your machine, and Wattide starts it at the best moment. Only when you turn on remote control at the machine after filling it, and then once. For now only for Samsung, with the integration LocalThings.",
+            "delay": "If the appliance has no clock, the page Wattide shows how many hours to delay it. That counts until the start, from the moment you look."
           }
         },
         "programme": {
@@ -170,6 +172,14 @@
         "fixed": "One price all day",
         "day_night": "Day and night rate",
         "dynamic": "Dynamic, the price changes per hour or quarter"
+      }
+    },
+    "delay": {
+      "options": {
+        "none": "None, or not needed",
+        "half_hour": "Per half hour, up to 24 hours",
+        "hour": "Per hour, up to 24 hours",
+        "three_hours": "Only 3, 6 or 9 hours"
       }
     }
   },

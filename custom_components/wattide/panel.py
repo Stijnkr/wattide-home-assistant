@@ -17,11 +17,12 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import Result, WattideCoordinator
+from .coordinator import Result, WattideCoordinator, advice_of
 from .core.forecast import SLOT_HOURS
 from .core.measurements import midnight, use_w
 from .core.planner import Advice, Load
 from .core.schemas import SLOT
+from .delay import find_delay
 
 FILES = "/wattide_files"
 # What the chart shows of the past.
@@ -155,6 +156,7 @@ def page(coordinator: WattideCoordinator, now: int) -> dict:
                 coordinator.habits[load.id].day_after,
             )
             | _machine(coordinator, load.id)
+            | {"delay": _delays(coordinator, load.id, now)}
             for load in coordinator.loads
         ]
         # Nobody has to turn it on, and its meter tells the rest.
@@ -268,6 +270,20 @@ def _machine(coordinator: WattideCoordinator, of: str) -> dict:
     if of not in coordinator.starters:
         return {}
     return {"machine": {"loaded": of in coordinator.loaded}}
+
+
+def _delays(coordinator: WattideCoordinator, of: str, now: int) -> dict:
+    """How long to set the delay for each day, when that is done right now."""
+    tz = dt_util.get_default_time_zone()
+    found = {
+        day: find_delay(advice_of(coordinator.data, day, of), coordinator.delays[of], now, tz)
+        for day in ("today", "tomorrow")
+    }
+    return {
+        day: {"wait": delay.wait, "from": delay.possible_from}
+        for day, delay in found.items()
+        if delay
+    }
 
 
 def _plug(coordinator: WattideCoordinator, now: int) -> dict | None:

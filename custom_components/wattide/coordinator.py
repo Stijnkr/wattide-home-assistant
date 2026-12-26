@@ -28,6 +28,7 @@ from .core.meters import BridgeError
 from .core.planner import Advice, Load, Prices, programme
 from .core.schemas import SLOT, PanelArray
 from .core.weather import WeatherService, WeatherUnavailable
+from .delay import usual
 from .engine import Days, Forecast, Learned, learn, make_forecast
 from .prices import Market, make_prices
 from .quality import Quality, day_ahead, judge
@@ -97,6 +98,12 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             load.id: meter
             for load in self.loads
             if (meter := entry.subentries[load.id].data.get("meter"))
+        }
+        # What the delay button of each can do. Those that Wattide starts don't need it.
+        self.delays = {
+            load.id: "none" if data.get("device") else data.get("delay") or usual(load.kind)
+            for load in self.loads
+            for data in (entry.subentries[load.id].data,)
         }
         self.panels = [
             PanelArray(sub.data["kwp"], sub.data["tilt"], sub.data["azimuth"])

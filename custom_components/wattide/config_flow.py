@@ -15,6 +15,7 @@ from homeassistant.helpers import selector
 from .const import APPLIANCE, DEVICES, DOMAIN, PANELS
 from .coordinator import BOILER_ON, has_solar
 from .core.meters import BridgeRefused, find_sources, list_devices
+from .delay import BUTTONS, usual
 from .machine import INTEGRATIONS, find_controls
 from .prices import LOW_FROM, LOW_UNTIL
 from .readings import async_preferences
@@ -270,6 +271,11 @@ class ApplianceFlow(_PartFlow):
             vol.Optional("free_from"): selector.TimeSelector(),
             vol.Optional("free_until"): selector.TimeSelector(),
         }
+        fields[vol.Required("delay", default=usual(self._kind))] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(BUTTONS), mode="dropdown", translation_key="delay"
+            )
+        )
         if others := self._can_come_after():
             fields[vol.Optional("after")] = _choice(others)
             fields[vol.Required("other_day", default=False)] = selector.BooleanSelector()

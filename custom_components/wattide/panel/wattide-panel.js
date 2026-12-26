@@ -20,6 +20,7 @@ const TEXTS = {
     measured: "gemeten", expected: "verwacht",
     whenNow: "Nu", whenAny: "Elk moment", whenNever: "Past niet", whenTomorrow: "Liever morgen", whenRuns: "Draait", whenNot: "Niet", runs: "draait",
     after_first: "een dag na {name}", other_first: "dan {name}", wash: "de was", dry: "drogen", not_yet: "draaide {when} nog", not_yet_until: "weer vanaf {when}", skipped: "overgeslagen", done: "vandaag al opgewarmd", whenDone: "Klaar", machineOn: "start vanzelf", machineOff: "start vanzelf als je hem vult en bediening op afstand aanzet", plug: "Wattide schakelt, elke dag minstens {hours} uur aan", plugUntil: "stekker aan tot {time}", byHand: "met de hand bediend, morgen weer automatisch", paused: "schakelen staat op pauze", pause: "Pauzeren", resume: "Weer automatisch", pauseOf: "Schakelen van {name} pauzeren", resumeOf: "{name} weer automatisch schakelen",
+    delay: "{hours} uur uitstellen", delayStart: "start dan om {time}", delayMaybe: "bijvoorbeeld {hours} uur uitstellen", delayNone: "nu aanzetten, zonder uitstel", delayFrom: "uitstellen kan vanaf {time}", delayHero: "Stel nu {hours} uur uit, dan start hij om {time}.",
     skip: "Vandaag niet", unskip: "Toch vandaag", skipOf: "{name} vandaag niet", unskipOf: "{name} toch vandaag", last: "Laatst aan: {when}", often: "ongeveer {times} keer per week",
     then: "Morgen om {time}: {name}.",
     latest: "uiterlijk {time}", untilTime: "tot {time}",
@@ -53,6 +54,7 @@ const TEXTS = {
     measured: "measured", expected: "expected",
     whenNow: "Now", whenAny: "Any moment", whenNever: "Doesn't fit", whenTomorrow: "Better tomorrow", whenRuns: "Running", whenNot: "No", runs: "running",
     after_first: "the day after {name}", other_first: "{name} that day", wash: "washing", dry: "drying", not_yet: "ran {when}", not_yet_until: "again from {when}", skipped: "skipped", done: "warm already today", whenDone: "Done", machineOn: "starts by itself", machineOff: "starts by itself once you fill it and turn on remote control", plug: "Switched by Wattide, on for at least {hours} hours a day", plugUntil: "plug on until {time}", byHand: "used by hand, automatic again tomorrow", paused: "switching is paused", pause: "Pause", resume: "Automatic again", pauseOf: "Pause the switching of {name}", resumeOf: "Switch {name} automatically again",
+    delay: "delay by {hours} h", delayStart: "starts at {time}", delayMaybe: "for example, delay by {hours} h", delayNone: "turn it on now, without a delay", delayFrom: "can be delayed from {time}", delayHero: "Delay it by {hours} h now, and it starts at {time}.",
     skip: "Not today", unskip: "Today after all", skipOf: "{name} not today", unskipOf: "{name} today after all", last: "Last started: {when}", often: "about {times} times a week",
     then: "Tomorrow at {time}: {name}.",
     latest: "{time} at the latest", untilTime: "until {time}",
@@ -132,6 +134,7 @@ svg .name { font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-w
 small, .muted { color: var(--muted); font-size: 13px; }
 .when { font-size: 20px; font-weight: 500; line-height: 1.3; }
 .when.soft { font-size: 16px; line-height: 26px; color: var(--muted); }
+.delay, .delayMaybe { font-weight: 500; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 button { font: inherit; font-weight: 500; min-height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid var(--line); background: none; color: var(--primary-text-color); cursor: pointer; align-self: flex-start; }
 button:hover { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); }
@@ -470,6 +473,7 @@ class WattidePanel extends HTMLElement {
     const until = Math.min(...same.map((one) => one.advice.latest));
     return say(
       this._sentence(this._t(soon ? (same.length > 1 ? "heroNowMore" : "heroNow") : day ? "heroTomorrow" : "hero", { name, time: this._time(advice.start) })),
+      same.length === 1 && this._delayHero(best, data),
       until - advice.start >= SLOT && this._t("until", { time: this._time(until) }),
       same.every((one) => allFree(one.advice)) ? this._t("free")
         : same.length > 1 || advice.reason === "before_next" ? null
@@ -500,8 +504,8 @@ class WattidePanel extends HTMLElement {
     const stopped = item.plug?.paused || item.plug?.by_hand;
     return el("article", { class: "item", style: { "--c": color(i) } },
       el("div", { class: "name" }, el("ha-icon", { icon: ICONS[item.kind] ?? ICONS.other }), el("div", {}, item.name, about.map((text) => el("small", {}, text)))),
-      el("div", {}, el("small", {}, this._t("today")), this._when(item, item.today, data, waits, item.waits.today)),
-      el("div", {}, el("small", {}, this._t("tomorrow")), this._when(item, item.tomorrow, data, false, item.waits.tomorrow)),
+      el("div", {}, el("small", {}, this._t("today")), this._when(item, "today", data, waits)),
+      el("div", {}, el("small", {}, this._t("tomorrow")), this._when(item, "tomorrow", data, false)),
       !isBoiler(item) && el("div", { class: "acts" },
         !(running && item.metered) && button(running ? "undo" : "started", () => this._tell(item, !running)),
         !running && (skipped || !item.waits.today) && button(skipped ? "unskip" : "skip", () => this._skip(item, !skipped))),
@@ -529,7 +533,8 @@ class WattidePanel extends HTMLElement {
   }
 
   /** A time, or that any time will do, with the reason in a few words. */
-  _when(item, advice, data, waits, wait) {
+  _when(item, day, data, waits) {
+    const [advice, wait] = [item[day], item.waits[day]];
     const say = (soft, answer, ...why) => [el("div", { class: `when num${soft ? " soft" : ""}` }, answer), ...why.filter(Boolean).map((text) => el("div", { class: "muted num" }, text))];
     if (wait) return say(true, this._t(wait.reason === "done" ? "whenDone" : "whenNot"), this._wait(item, data, wait));
     if (!advice) return say(true, this._t("unknown"), lacksPrices(data) && this._t("whyPrices"));
@@ -538,13 +543,33 @@ class WattidePanel extends HTMLElement {
     if (advice.start === undefined) return say(true, this._t("whenNever"), this._t("whyWindow"));
     if (!matters(advice)) {
       const why = this._t(advice.reason === "low_solar" && data.panels ? "whyDark" : "whySame");
-      return isBoiler(item) ? say(false, this._time(advice.start), why) : say(true, this._t("whenAny"), why);
+      if (isBoiler(item)) return say(false, this._time(advice.start), why);
+      // Today it can simply be turned on. For tomorrow a delay is the only way, so then any that fits will do.
+      return [...say(true, this._t("whenAny"), why), ...(day === "tomorrow" ? this._delay(item.delay?.tomorrow, data, "delayMaybe") : [])];
     }
     const next = advice.reason === "before_next" && data.appliances.find(({ after }) => after === item.id);
-    return say(false, advice.start - data.now < SLOT ? this._t("whenNow") : this._time(advice.start),
+    const soon = advice.start - data.now < SLOT;
+    const [answer, ...why] = say(false, soon ? this._t("whenNow") : this._time(advice.start),
       advice.latest - advice.start >= SLOT && this._t("latest", { time: this._time(advice.latest) }),
       next ? this._t("whyNext", { name: next.name }) : this._t(isCheap(advice) ? "whyCheaper" : allFree(advice) ? "whyFree" : usesFree(advice) ? "whyPartly" : "whySolar", { share: this._share(advice.share) }),
       advice.saves >= WORTH_NAMING && this._t("saves", { money: this._money(advice.saves) }));
+    return [answer, ...(soon ? [] : this._delay(item.delay?.[day], data)), ...why];
+  }
+
+  _hours(wait) { return this._number(wait / HOUR, wait % HOUR ? 1 : 0); }
+
+  /** What to set on an appliance that only has a button to delay it. Counts from now, so it changes while you wait. */
+  _delay(delay, data, key = "delay") {
+    if (!delay) return [];
+    const line = (kind, text) => el("div", { class: `${kind} num` }, text);
+    if (delay.from) return [line("muted", this._t("delayFrom", { time: `${this._day(delay.from)} ${this._time(delay.from)}` }))];
+    if (!delay.wait) return [line("delay", this._t("delayNone"))];
+    return [line(key, this._t(key, { hours: this._hours(delay.wait) })), line("muted", this._t("delayStart", { time: this._time(data.now + delay.wait) }))];
+  }
+
+  _delayHero({ item, day }, data) {
+    const wait = item.delay?.[day ? "tomorrow" : "today"]?.wait;
+    return wait && this._t("delayHero", { hours: this._hours(wait), time: this._time(data.now + wait) });
   }
 
   /** Seven days that were measured, and two that are expected, with what they are good for. */

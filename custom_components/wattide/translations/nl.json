@@ -105,7 +105,8 @@
             "other_day": "Op een andere dag dan het apparaat hierboven",
             "per_week": "Aantal beurten per week",
             "meter": "Eigen energiemeter",
-            "device": "Zelf laten starten"
+            "device": "Zelf laten starten",
+            "delay": "Uitstelknop op het apparaat"
           },
           "description": "De waarden zijn gebruikelijk voor dit soort apparaat. In de handleiding staan die van jouw programma.",
           "data_description": {
@@ -113,7 +114,8 @@
             "other_day": "Bijvoorbeeld: vandaag wassen, morgen drogen.",
             "per_week": "Dan stelt Wattide niet elke dag een beurt voor. Leeg laten mag.",
             "meter": "Met een meter ziet Wattide zelf wanneer het apparaat draait. Dan hoef je niets aan te tikken.",
-            "device": "Kies je machine, dan start Wattide die op het beste moment. Dat gebeurt alleen als je na het vullen de bediening op afstand aanzet op het apparaat, en dan één keer. Nu alleen voor Samsung, met de integratie LocalThings."
+            "device": "Kies je machine, dan start Wattide die op het beste moment. Dat gebeurt alleen als je na het vullen de bediening op afstand aanzet op het apparaat, en dan één keer. Nu alleen voor Samsung, met de integratie LocalThings.",
+            "delay": "Heeft het apparaat geen klok, dan zie je op de pagina Wattide hoeveel uur je moet uitstellen. Dat telt tot de start, vanaf het moment dat je kijkt."
           }
         },
         "programme": {
@@ -170,6 +172,14 @@
         "fixed": "Een prijs voor de hele dag",
         "day_night": "Dag- en nachttarief",
         "dynamic": "Dynamisch, de prijs verandert per uur of kwartier"
+      }
+    },
+    "delay": {
+      "options": {
+        "none": "Geen, of niet nodig",
+        "half_hour": "Per half uur, tot 24 uur",
+        "hour": "Per uur, tot 24 uur",
+        "three_hours": "Alleen 3, 6 of 9 uur"
       }
     }
   },
