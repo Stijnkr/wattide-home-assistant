@@ -20,7 +20,7 @@ const TEXTS = {
     measured: "gemeten", expected: "verwacht",
     whenNow: "Nu", whenAny: "Elk moment", whenNever: "Past niet", whenTomorrow: "Liever morgen", whenRuns: "Draait", whenNot: "Niet", runs: "draait",
     after_first: "een dag na {name}", other_first: "dan {name}", wash: "de was", dry: "drogen", not_yet: "draaide {when} nog", not_yet_until: "weer vanaf {when}", skipped: "overgeslagen", done: "vandaag al opgewarmd", whenDone: "Klaar", machineOn: "start vanzelf", machineOff: "start vanzelf als je hem vult en bediening op afstand aanzet", plug: "Wattide schakelt, elke dag minstens {hours} uur aan", plugUntil: "stekker aan tot {time}", byHand: "met de hand bediend, morgen weer automatisch", paused: "schakelen staat op pauze", pause: "Pauzeren", resume: "Weer automatisch", pauseOf: "Schakelen van {name} pauzeren", resumeOf: "{name} weer automatisch schakelen",
-    delay: "{hours} uur uitstellen", delayStart: "start dan om {time}", delayMaybe: "bijvoorbeeld {hours} uur uitstellen", delayNone: "nu aanzetten, zonder uitstel", delayFrom: "uitstellen kan vanaf {time}", delayHero: "Stel nu {hours} uur uit, dan start hij om {time}.",
+    delay: "{hours} uur uitstellen", delayStart: "start dan om {time}", delayMaybe: "bijvoorbeeld {hours} uur uitstellen", delayNone: "nu aanzetten, zonder uitstel", delayNeedless: "uitstellen hoeft niet", delayFrom: "uitstellen kan vanaf {time}", delayHero: "Stel nu {hours} uur uit, dan start hij om {time}.",
     skip: "Vandaag niet", unskip: "Toch vandaag", skipOf: "{name} vandaag niet", unskipOf: "{name} toch vandaag", last: "Laatst aan: {when}", often: "ongeveer {times} keer per week",
     then: "Morgen om {time}: {name}.",
     latest: "uiterlijk {time}", untilTime: "tot {time}",
@@ -54,7 +54,7 @@ const TEXTS = {
     measured: "measured", expected: "expected",
     whenNow: "Now", whenAny: "Any moment", whenNever: "Doesn't fit", whenTomorrow: "Better tomorrow", whenRuns: "Running", whenNot: "No", runs: "running",
     after_first: "the day after {name}", other_first: "{name} that day", wash: "washing", dry: "drying", not_yet: "ran {when}", not_yet_until: "again from {when}", skipped: "skipped", done: "warm already today", whenDone: "Done", machineOn: "starts by itself", machineOff: "starts by itself once you fill it and turn on remote control", plug: "Switched by Wattide, on for at least {hours} hours a day", plugUntil: "plug on until {time}", byHand: "used by hand, automatic again tomorrow", paused: "switching is paused", pause: "Pause", resume: "Automatic again", pauseOf: "Pause the switching of {name}", resumeOf: "Switch {name} automatically again",
-    delay: "delay by {hours} h", delayStart: "starts at {time}", delayMaybe: "for example, delay by {hours} h", delayNone: "turn it on now, without a delay", delayFrom: "can be delayed from {time}", delayHero: "Delay it by {hours} h now, and it starts at {time}.",
+    delay: "delay by {hours} h", delayStart: "starts at {time}", delayMaybe: "for example, delay by {hours} h", delayNone: "turn it on now, without a delay", delayNeedless: "no need to delay it", delayFrom: "can be delayed from {time}", delayHero: "Delay it by {hours} h now, and it starts at {time}.",
     skip: "Not today", unskip: "Today after all", skipOf: "{name} not today", unskipOf: "{name} today after all", last: "Last started: {when}", often: "about {times} times a week",
     then: "Tomorrow at {time}: {name}.",
     latest: "{time} at the latest", untilTime: "until {time}",
@@ -544,8 +544,11 @@ class WattidePanel extends HTMLElement {
     if (!matters(advice)) {
       const why = this._t(advice.reason === "low_solar" && data.panels ? "whyDark" : "whySame");
       if (isBoiler(item)) return say(false, this._time(advice.start), why);
-      // Today it can simply be turned on. For tomorrow a delay is the only way, so then any that fits will do.
-      return [...say(true, this._t("whenAny"), why), ...(day === "tomorrow" ? this._delay(item.delay?.tomorrow, data, "delayMaybe") : [])];
+      const answer = say(true, this._t("whenAny"), why);
+      if (!item.delay?.[day]) return answer;
+      if (day === "today") return [...answer, el("div", { class: "muted" }, this._t("delayNeedless"))];
+      // Only when it no longer fits today, a delay is the way to start it by itself tomorrow. Then any that fits will do.
+      return [...answer, ...(item.today?.reason === "no_window" ? this._delay(item.delay.tomorrow, data, "delayMaybe") : [])];
     }
     const next = advice.reason === "before_next" && data.appliances.find(({ after }) => after === item.id);
     const soon = advice.start - data.now < SLOT;
