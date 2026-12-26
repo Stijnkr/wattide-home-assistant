@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import APPLIANCE, DEVICES, DOMAIN, PANELS
-from .coordinator import has_solar
+from .coordinator import BOILER_ON, has_solar
 from .core.meters import BridgeRefused, find_sources, list_devices
 from .prices import LOW_FROM, LOW_UNTIL
 from .readings import async_preferences
@@ -74,6 +74,10 @@ async def _home_fields(hass: HomeAssistant, prefs) -> dict:
     if devices := list_devices(prefs):
         fields |= {vol.Optional(kind): _choice(devices) for kind in DEVICES}
         fields |= {vol.Optional(of): selector.TimeSelector() for of in BOILER_HOURS}
+        fields[vol.Optional("boiler_switch")] = selector.EntitySelector(
+            selector.EntitySelectorConfig(domain=["switch", "input_boolean"])
+        )
+        fields[vol.Required("boiler_on", default=BOILER_ON)] = _number(1, 12, 0.5, "h")
     phones = {
         name: name.removeprefix(PHONE).replace("_", " ").capitalize()
         for name in sorted(hass.services.async_services_for_domain("notify"))
@@ -108,9 +112,12 @@ def _price_fields(contract: str, solar: bool) -> dict:
     return fields
 
 
-def _same_meter(data: dict) -> bool:
+def _problem(data: dict) -> str | None:
     chosen = [data[kind] for kind in DEVICES if data.get(kind)]
-    return len(chosen) != len(set(chosen))
+    if len(chosen) != len(set(chosen)):
+        return "same_meter"
+    # Without its meter nobody would notice that the water stays cold.
+    return "boiler_meter" if data.get("boiler_switch") and not data.get("boiler") else None
 
 
 class WattideFlow(ConfigFlow, domain=DOMAIN):
@@ -135,12 +142,12 @@ class WattideFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason=exc.code)
         errors = {}
         if user_input is not None:
-            if not _same_meter(user_input):
+            if not (problem := _problem(user_input)):
                 names = {str(key) for key in PANEL_FIELDS}
                 self._panels = {k: v for k, v in user_input.items() if k in names}
                 self._home = {k: v for k, v in user_input.items() if k not in names}
                 return await self.async_step_price()
-            errors["base"] = "same_meter"
+            errors["base"] = problem
         panels = PANEL_FIELDS if has_solar(prefs) else {}
         schema = vol.Schema(panels | await _home_fields(self.hass, prefs))
         return self.async_show_form(
@@ -153,10 +160,10 @@ class WattideFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors = {}
         if user_input is not None:
-            if not _same_meter(user_input):
+            if not (problem := _problem(user_input)):
                 self._home = user_input
                 return await self.async_step_price()
-            errors["base"] = "same_meter"
+            errors["base"] = problem
         prefs = await async_preferences(self.hass)
         schema = vol.Schema(await _home_fields(self.hass, prefs))
         return self.async_show_form(

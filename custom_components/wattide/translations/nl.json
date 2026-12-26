@@ -14,10 +14,13 @@
           "phone": "Telefoon voor meldingen",
           "contract": "Stroomcontract",
           "boiler_from": "Boiler verwarmen vanaf",
-          "boiler_until": "Boiler klaar om"
+          "boiler_until": "Boiler klaar om",
+          "boiler_switch": "Stekker van de boiler",
+          "boiler_on": "Boiler elke dag minstens aan"
         },
         "data_description": {
-          "boiler_until": "Hiertussen kiest Wattide het beste moment. Laat je beide leeg, dan is het met zonnepanelen tussen 11:00 en 16:00."
+          "boiler_until": "Hiertussen kiest Wattide het beste moment. Laat je beide leeg, dan is het met zonnepanelen tussen 11:00 en 16:00.",
+          "boiler_switch": "Kies je de stekker, dan zet Wattide hem elke dag aan op het beste moment en daarna weer uit. Zet je eigen tijdschema voor de boiler dan uit. Bedien je de stekker met de hand, dan blijft Wattide er die dag af."
         }
       },
       "reconfigure": {
@@ -29,10 +32,13 @@
           "phone": "Telefoon voor meldingen",
           "contract": "Stroomcontract",
           "boiler_from": "Boiler verwarmen vanaf",
-          "boiler_until": "Boiler klaar om"
+          "boiler_until": "Boiler klaar om",
+          "boiler_switch": "Stekker van de boiler",
+          "boiler_on": "Boiler elke dag minstens aan"
         },
         "data_description": {
-          "boiler_until": "Hiertussen kiest Wattide het beste moment. Laat je beide leeg, dan is het met zonnepanelen tussen 11:00 en 16:00."
+          "boiler_until": "Hiertussen kiest Wattide het beste moment. Laat je beide leeg, dan is het met zonnepanelen tussen 11:00 en 16:00.",
+          "boiler_switch": "Kies je de stekker, dan zet Wattide hem elke dag aan op het beste moment en daarna weer uit. Zet je eigen tijdschema voor de boiler dan uit. Bedien je de stekker met de hand, dan blijft Wattide er die dag af."
         }
       },
       "price": {
@@ -54,7 +60,8 @@
       }
     },
     "error": {
-      "same_meter": "Kies voor elk apparaat een andere meter."
+      "same_meter": "Kies voor elk apparaat een andere meter.",
+      "boiler_meter": "Kies ook de meter van de boiler."
     },
     "abort": {
       "already_configured": "Wattide is al ingesteld.",
@@ -447,6 +454,11 @@
       "started": {
         "name": "Gestart"
       }
+    },
+    "switch": {
+      "boiler_automatic": {
+        "name": "Wattide bedient de boiler"
+      }
     }
   },
   "issues": {
@@ -457,6 +469,10 @@
     "no_prices": {
       "title": "Wattide kan de stroomprijzen niet ophalen",
       "description": "Zonder prijzen geeft Wattide geen advies, omdat je een dynamisch contract hebt. Wattide probeert het elk kwartier opnieuw."
+    },
+    "boiler_switch": {
+      "title": "De stekker van de boiler reageert niet",
+      "description": "Wattide wil de boiler schakelen, maar de stekker doet al een half uur niets. Controleer de stekker, anders kan het water koud blijven."
     }
   }
 }

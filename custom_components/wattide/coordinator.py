@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from dataclasses import asdict, dataclass, field, replace
+from datetime import date, datetime, timedelta
 from datetime import time as clock
 from functools import partial
 from zoneinfo import ZoneInfo
@@ -20,7 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .boiler import BOILER, SUNNY, find_boiler, with_plan, without
+from .boiler import BOILER, SUNNY, Boiler, find_boiler, with_plan, without
 from .const import APPLIANCE, DEVICES, DOMAIN, PANELS, PAST_WEATHER_URL, WEATHER_URL
 from .core.forecast import Measured
 from .core.measurements import midnight
@@ -34,11 +34,14 @@ from .quality import Quality, day_ahead, judge
 from .readings import async_preferences, async_read
 from .rhythm import Habit, Turns, Wait, measured_per_week, runs_of, take_turns
 from .stats import always_on, past_days
+from .turn import Hours, Turn, hours_of
 
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 35
-KEPT = "started", "reminded", "forecasts", "skipped"
+KEPT = "started", "reminded", "forecasts", "skipped", "boiler"
+# How long the plug of a boiler is on every day, at least.
+BOILER_ON = 3
 # How long before the start it is time: enough to walk to the machine.
 AHEAD = 10 * 60
 # On other days the time hardly matters, and Wattide says so instead.
@@ -99,6 +102,10 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             for sub in entry.subentries.values()
             if sub.subentry_type == PANELS
         ]
+        # Choosing the plug is the permission to switch it.
+        self.plug: str | None = entry.data.get("boiler_switch")
+        self.boiler_on_for = int(entry.data.get("boiler_on", BOILER_ON) * 3600)
+        self.turn = Turn()
 
     async def async_start(self) -> None:
         prefs = await async_preferences(self.hass)
@@ -112,6 +119,9 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             self.market = await self.hass.async_add_executor_job(Market)
         kept = await self._store.async_load() or {}
         self._kept = {key: kept.get(key, {}) for key in KEPT}
+        self._new_plug = self.plug and self._kept["boiler"].get("plug") != self.plug
+        if not self._new_plug:
+            self.turn = Turn(**self._kept["boiler"].get("turn", {}))
         await self.async_config_entry_first_refresh()
 
         async def refresh(_: datetime) -> None:
@@ -149,6 +159,26 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             self._kept["skipped"].pop(appliance, None)
         self._save()
         await self.async_refresh()
+
+    @property
+    def paused(self) -> bool:
+        return bool(self._kept["boiler"].get("paused"))
+
+    async def async_pause(self, paused: bool) -> None:
+        """Whether Wattide leaves the plug of the boiler alone. After that it starts afresh."""
+        self._kept["boiler"]["paused"] = paused
+        if paused:
+            self.turn.over = True
+        else:
+            self.turn.take_over(self.boiler_on_for)
+        self.async_keep_turn()
+        await self.async_refresh()
+
+    @callback
+    def async_keep_turn(self, write: bool = True) -> None:
+        self._kept["boiler"] |= {"plug": self.plug, "turn": asdict(self.turn)}
+        if write:
+            self._save()
 
     def is_time(self, appliance: str, now: float) -> bool:
         """Whether this is the moment to turn it on."""
@@ -195,8 +225,8 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
             now,
         )
         result = replace(result, battery=_has(prefs, "battery"))
-        self._report("no_readings", now - max(history, default=0) > SILENT)
-        self._report("no_prices", self.market is not None and result.prices is None)
+        self.report("no_readings", now - max(history, default=0) > SILENT)
+        self.report("no_prices", self.market is not None and result.prices is None)
         if ahead := day_ahead(result.unplanned, tz, now):
             day, series = ahead
             self._kept["forecasts"][day] = series
@@ -210,7 +240,7 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         return result
 
     @callback
-    def _report(self, problem: str, there: bool) -> None:
+    def report(self, problem: str, there: bool) -> None:
         """Shows a problem under Settings > Repairs, until it is over."""
         of = f"{problem}-{self.config_entry.entry_id}"
         if there:
@@ -255,7 +285,16 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         boiler = None
         # With one price and no panels, no time is better than another.
         if BOILER in learned and (self.panels or self._price_changes()):
-            boiler = find_boiler(forecast, loads[BOILER], self._boiler_hours(), tz, now)
+            boiler = find_boiler(
+                forecast, loads[BOILER], self._boiler_hours(), tz, now, self._on_for
+            )
+        if boiler and self._new_plug:
+            # Its own schedule may have heated it already.
+            self._new_plug = False
+            if boiler.done:
+                self.turn.day = today.isoformat()
+        if boiler and self._switches(now):
+            boiler = self._with_plug(boiler, forecast.slots[0], today)
         planned = self.loads
         if boiler:
             planned = [*self.loads, boiler.load]
@@ -295,6 +334,24 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
 
     def _price_changes(self) -> bool:
         return self.config_entry.data.get("contract", "fixed") != "fixed"
+
+    @property
+    def _on_for(self) -> int:
+        return self.boiler_on_for if self.plug and not self.paused else 0
+
+    def _switches(self, now: int) -> bool:
+        return bool(self.plug) and not self.paused and now >= self.turn.by_hand_until
+
+    def _with_plug(self, boiler: Boiler, first: int, today: date) -> Boiler:
+        """The plug tells more than the meter: whether it is on, and whether its turn is over."""
+        if not self.turn.over:
+            if boiler.done:  # hot, and only the plug is still on
+                return boiler
+            return replace(boiler, started=max(self.turn.start, first - boiler.takes + SLOT))
+        return replace(boiler, done=self.turn.had(today) and not boiler.started)
+
+    def boiler_hours_of(self, day: date, tz: ZoneInfo) -> Hours:
+        return hours_of(self._boiler_hours(), self.boiler_on_for, day, tz)
 
     def _boiler_hours(self) -> tuple[clock | None, clock | None]:
         """Between which times the boiler may heat."""

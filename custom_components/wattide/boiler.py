@@ -38,6 +38,8 @@ class Boiler:
     started: int | None = None
     # It had its turn today.
     done: bool = False
+    # For how long it heats at full power (seconds).
+    takes: int = 0
 
 
 def find_boiler(
@@ -46,8 +48,12 @@ def find_boiler(
     window: tuple[time | None, time | None],
     tz: ZoneInfo,
     now: int,
+    on_for: int = 0,
 ) -> Boiler | None:
-    """`used` is what it took (Wh) per quarter. None when there is nothing to plan."""
+    """`used` is what it took (Wh) per quarter. None when there is nothing to plan.
+
+    With `on_for` it needs that many seconds between the hours of `window`, also when it is hot
+    before that."""
     expected = forecast.parts.get(BOILER)
     if not expected:
         return None
@@ -62,20 +68,24 @@ def find_boiler(
     quarters = math.ceil(a_day / (power * SLOT_KWH) - 1e-6)
     # In one go, so that it gets as hot as it does now and nothing has to switch often.
     profile = (*(power,) * (quarters - 1), a_day / SLOT_KWH - power * (quarters - 1))
-    if _length(window) < quarters * SLOT:
+    spare = max(on_for - quarters * SLOT, 0)
+    if length_of(window) < quarters * SLOT + spare:
         window = None, None
+    if on_for:
+        # A day has a turn of its own, so it ends at midnight at the latest.
+        window = window[0] or time(0), _earlier(window[1] or time(0), spare)
     load = Load(BOILER, BOILER, profile, *window, BOILER)
 
     today = midnight(datetime.fromtimestamp(now, tz).date(), tz)
-    last = max(used)
-    if now - last <= 3 * SLOT and _watts(used[last]) >= HEATING_W:
-        begun = last
+    takes = quarters * SLOT
+    if is_heating(used, now):
+        begun = max(used)
         while _watts(used.get(begun - SLOT, 0.0)) >= HEATING_W:
             begun -= SLOT
         # When it takes longer than usual, it is ready soon.
-        return Boiler(load, max(begun, forecast.slots[0] - (quarters - 1) * SLOT))
+        return Boiler(load, max(begun, forecast.slots[0] - takes + SLOT), takes=takes)
     warm = sum(wh for ts, wh in used.items() if ts >= today) / 1000 >= WARM * a_day
-    return Boiler(load, done=warm)
+    return Boiler(load, done=warm, takes=takes)
 
 
 def without(forecast: Forecast) -> Forecast:
@@ -104,11 +114,22 @@ def with_plan(others: Forecast, boiler: Boiler, days: Days) -> Forecast:
     )
 
 
+def is_heating(used: Mapping[int, float], now: int) -> bool:
+    """Whether the last reading shows that it is on."""
+    last = max(used, default=0)
+    return now - last <= 3 * SLOT and _watts(used[last]) >= HEATING_W
+
+
+def _earlier(clock: time, seconds: int) -> time:
+    minutes = (clock.hour * 60 + clock.minute - seconds // 60) % 1440
+    return time(minutes // 60, minutes % 60)
+
+
 def _watts(wh: float) -> float:
     return wh * 3600 / SLOT
 
 
-def _length(window: Sequence[time | None]) -> int:
+def length_of(window: Sequence[time | None]) -> int:
     """Seconds between two clock times. Without one of them it is a day."""
     if None in window:
         return 86400

@@ -35,6 +35,7 @@ async def async_setup_page(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_page)
     websocket_api.async_register_command(hass, ws_started)
     websocket_api.async_register_command(hass, ws_skip)
+    websocket_api.async_register_command(hass, ws_boiler)
     folder = str(Path(__file__).parent / "panel")
     await hass.http.async_register_static_paths([StaticPathConfig(FILES, folder, True)])
 
@@ -110,6 +111,19 @@ async def ws_skip(hass: HomeAssistant, connection, msg: dict) -> None:
     connection.send_result(msg["id"])
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): "wattide/boiler", vol.Required("automatic"): bool}
+)
+@websocket_api.async_response
+async def ws_boiler(hass: HomeAssistant, connection, msg: dict) -> None:
+    coordinator = _coordinator(hass)
+    if coordinator is None or not coordinator.plug:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "No plug was chosen")
+        return
+    await coordinator.async_pause(not msg["automatic"])
+    connection.send_result(msg["id"])
+
+
 def page(coordinator: WattideCoordinator, now: int) -> dict:
     result = coordinator.data
     tz = dt_util.get_default_time_zone()
@@ -143,7 +157,11 @@ def page(coordinator: WattideCoordinator, now: int) -> dict:
             for load in coordinator.loads
         ]
         # Nobody has to turn it on, and its meter tells the rest.
-        + [_appliance(load, result, True, None) for load in (result.boiler,) if load],
+        + [
+            _appliance(load, result, True, None) | {"plug": _plug(coordinator, now)}
+            for load in (result.boiler,)
+            if load
+        ],
         "quality": {
             of: {"days": q.days, "error": q.error_kwh, "measured": q.measured_kwh, "good": q.good}
             for of, q in result.quality.items()
@@ -241,6 +259,19 @@ def _appliance(load: Load, result: Result, metered: bool, follows: str | None) -
         "metered": metered,
         # The appliance that has its turn on an earlier day.
         "follows": follows,
+    }
+
+
+def _plug(coordinator: WattideCoordinator, now: int) -> dict | None:
+    if not coordinator.plug:
+        return None
+    turn = coordinator.turn
+    return {
+        "hours": coordinator.boiler_on_for / 3600,
+        "paused": coordinator.paused,
+        "by_hand": now < turn.by_hand_until,
+        # It can last longer, when the water isn't hot yet.
+        "until": max(turn.end, now) if turn.active(now) and not coordinator.paused else None,
     }
 
 

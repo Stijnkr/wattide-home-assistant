@@ -14,10 +14,13 @@
           "phone": "Phone for messages",
           "contract": "Power contract",
           "boiler_from": "Heat the boiler from",
-          "boiler_until": "Boiler ready by"
+          "boiler_until": "Boiler ready by",
+          "boiler_switch": "Plug of the boiler",
+          "boiler_on": "Boiler on every day for at least"
         },
         "data_description": {
-          "boiler_until": "Wattide picks the best moment in between. Leave both empty for 11:00 to 16:00 when you have solar panels."
+          "boiler_until": "Wattide picks the best moment in between. Leave both empty for 11:00 to 16:00 when you have solar panels.",
+          "boiler_switch": "When you choose the plug, Wattide turns it on at the best moment of each day, and off again after that. Turn off your own schedule for the boiler. When you use the plug by hand, Wattide leaves it alone for that day."
         }
       },
       "reconfigure": {
@@ -29,10 +32,13 @@
           "phone": "Phone for messages",
           "contract": "Power contract",
           "boiler_from": "Heat the boiler from",
-          "boiler_until": "Boiler ready by"
+          "boiler_until": "Boiler ready by",
+          "boiler_switch": "Plug of the boiler",
+          "boiler_on": "Boiler on every day for at least"
         },
         "data_description": {
-          "boiler_until": "Wattide picks the best moment in between. Leave both empty for 11:00 to 16:00 when you have solar panels."
+          "boiler_until": "Wattide picks the best moment in between. Leave both empty for 11:00 to 16:00 when you have solar panels.",
+          "boiler_switch": "When you choose the plug, Wattide turns it on at the best moment of each day, and off again after that. Turn off your own schedule for the boiler. When you use the plug by hand, Wattide leaves it alone for that day."
         }
       },
       "price": {
@@ -54,7 +60,8 @@
       }
     },
     "error": {
-      "same_meter": "Choose a different meter for each device."
+      "same_meter": "Choose a different meter for each device.",
+      "boiler_meter": "Choose the meter of the boiler as well."
     },
     "abort": {
       "already_configured": "Wattide is already set up.",
@@ -447,6 +454,11 @@
       "started": {
         "name": "Started"
       }
+    },
+    "switch": {
+      "boiler_automatic": {
+        "name": "Wattide runs the boiler"
+      }
     }
   },
   "issues": {
@@ -457,6 +469,10 @@
     "no_prices": {
       "title": "Wattide can't get the prices of power",
       "description": "Without prices Wattide gives no advice, because you have a dynamic contract. It tries again every quarter of an hour."
+    },
+    "boiler_switch": {
+      "title": "The plug of the boiler doesn't respond",
+      "description": "Wattide wants to switch the boiler, but the plug hasn't followed for half an hour. Check the plug, or the water may stay cold."
     }
   }
 }
