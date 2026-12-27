@@ -45,6 +45,8 @@ COST_PER_DEGREE = 0.025
 COST_AT = 7.0
 # An hour with few examples leans on the whole day, as if it had this many days.
 PRIOR_DAYS = 3
+# A heat pump can use more than in its busiest hour so far, but not many times more.
+MOST = 2
 
 
 # When the days before were colder than this on average, a heat pump that uses nothing at all for
@@ -107,6 +109,9 @@ class HeatPump:
     rest: Mapping[int, float]  # local hour -> W, whatever the weather
     shape: Mapping[int, float]  # local hour -> factor, on average 1
     days: int
+    # No hour is forecast above this (W). After a summer the first cold lies far outside what was
+    # learned from, and a line through a few mild days can point anywhere.
+    most: float = math.inf
 
     def expect(
         self, hours: Iterable[int], temperature: Mapping[int, float], tz: ZoneInfo
@@ -117,7 +122,8 @@ class HeatPump:
         for ts in hours:
             hour = _hour(ts, tz)
             pull = max(self.balance - felt[ts], 0.0) * cost(temperature[ts])
-            result[ts] = self.rest[hour] + self.slope * self.shape[hour] * pull
+            watts = self.rest[hour] + self.slope * self.shape[hour] * pull
+            result[ts] = min(watts, self.most)
         return result
 
 
@@ -210,7 +216,8 @@ def _hours(used_wh, temperature, felt, days, weight, tz, balance, memory, line) 
         # Two unknowns for each hour, pulled towards the line of the whole day.
         rest[h], slope = _pulled_line(by_hour[h], line)
         shape[h] = slope / line.slope if line.slope else 1.0
-    return HeatPump(balance, memory, line.slope, rest, shape, len(days))
+    most = MOST * max(used_wh[ts] for hours in days.values() for ts in hours)
+    return HeatPump(balance, memory, line.slope, rest, shape, len(days), most)
 
 
 # ---------------------------------------------------------------------- small statistics

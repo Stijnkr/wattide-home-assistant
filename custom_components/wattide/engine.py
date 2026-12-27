@@ -17,10 +17,11 @@ from .core.forecast import (
     Measured,
     average_solar_day,
     calculated_solar,
+    carry_over,
     expected_load,
     learn_correction,
 )
-from .core.measurements import midnight
+from .core.measurements import midnight, use_w
 from .core.meters import HOUR
 from .core.planner import LONGEST_WAIT, Advice, Load, Prices, plan
 from .core.schemas import SLOT, PanelArray
@@ -92,13 +93,25 @@ def make_forecast(
 ) -> Forecast:
     first = math.ceil(now / SLOT) * SLOT
     slots = [first + i * SLOT for i in range(HOURS_AHEAD * 3600 // SLOT)]
-    use, use_learned = expected_load(slots, history, tz, BASE_LOAD_W)
-    parts = _expect_devices(learned, weather, place, slots, tz)
+    # The past day is forecast as well, to see how far off that was.
+    past = list(range(first - 86400, first, SLOT))
+    every = past + slots
+    used = {ts: w for ts in past if ts in history and (w := use_w(history[ts])) is not None}
+
+    def ahead(base: dict[int, float], whole: dict[int, float]) -> dict[int, float]:
+        return carry_over({ts: base[ts] for ts in slots}, {ts: whole[ts] for ts in past}, used)
+
+    use, use_learned = expected_load(every, history, tz, BASE_LOAD_W)
+    use = ahead(use, use) if use_learned else {ts: use[ts] for ts in slots}
+    parts = _expect_devices(learned, weather, place, every, tz)
     if parts:
-        rest = _expect_rest(history, loads, learned, parts, slots, tz)
+        rest = _expect_rest(history, loads, learned, parts, every, tz)
         if rest is None:  # until that is known, everything together says more
             parts = {}
         else:
+            whole = {ts: rest[ts] + sum(p[ts] for p in parts.values()) for ts in every}
+            rest = ahead(rest, whole)
+            parts = {kind: {ts: p[ts] for ts in slots} for kind, p in parts.items()}
             use = {ts: rest[ts] + sum(p[ts] for p in parts.values()) for ts in slots}
             use_learned = True
 
@@ -117,8 +130,8 @@ def make_forecast(
         calculated = calculated_solar(panels, [weather.get(*place, p) for p in panels])
         if not all(ts in calculated for ts in slots):
             raise WeatherUnavailable("incomplete")
-        correction = learn_correction(calculated, measured_solar(PAST_DAYS))
         limit = inverter_max_w or math.inf
+        correction = learn_correction(calculated, measured_solar(PAST_DAYS), limit)
         solar = {ts: min(calculated[ts] * correction.at(ts), limit) for ts in slots}
     except WeatherUnavailable:
         solar = average_solar_day(slots, measured_solar(SOLAR_DAYS), tz)
