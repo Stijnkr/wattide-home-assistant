@@ -19,6 +19,8 @@ Dit is een eerste versie.
 
 Heb je vier weken aan metingen, dan vergelijkt Wattide wat je met een vast en met een dynamisch contract had betaald. Met bijna een jaar aan metingen zie je ook of een thuisbatterij loont, en wat je er hooguit voor moet betalen. De prijs van je vaste contract vul je op de pagina zelf in.
 
+Op de pagina zie je ook wat het je oplevert: per week en maand hoeveel zonnestroom je zelf gebruikte en wat dat bespaarde, en hoeveel het scheelde dat je apparaten op een goed moment draaiden. Wattide vergelijkt elke beurt met een willekeurig moment op dezelfde dag. Met een thuisbatterij zie je dit niet.
+
 ## Installeren
 
 Vanaf Home Assistant 2026.11, met de ingebouwde Marketplace:

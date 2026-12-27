@@ -41,7 +41,8 @@ from .turn import Hours, Turn, hours_of
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 35
-KEPT = "started", "reminded", "forecasts", "skipped", "boiler", "starters"
+KEEP_TURNS = 400 * 86400
+KEPT = "started", "reminded", "forecasts", "skipped", "boiler", "starters", "turns"
 # How long the plug of a boiler is on every day, at least.
 BOILER_ON = 3
 # How long before the start it is time: enough to walk to the machine.
@@ -136,6 +137,15 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
         self._new_plug = self.plug and self._kept["boiler"].get("plug") != self.plug
         if not self._new_plug:
             self.turn = Turn(**self._kept["boiler"].get("turn", {}))
+            if "turn" in self._kept["boiler"] and "since" not in self._kept["boiler"]:
+                # It switched already before this was kept. Its last turn is all that is known.
+                day = date.fromisoformat(self.turn.day) if self.turn.day else dt_util.now().date()
+                since = midnight(day, dt_util.get_default_time_zone())
+                self._kept["boiler"]["since"] = since
+        if self._new_plug:
+            self._kept["boiler"]["since"] = int(time.time())
+        for of, ts in self._kept["started"].items():
+            self._add_turn(of, ts)
         for of in self.starters:
             kept = self._kept["starters"].get(of, {})
             # Another machine has nothing to do with what the former one did.
@@ -161,14 +171,30 @@ class WattideCoordinator(DataUpdateCoordinator[Result]):
 
     async def async_started(self, appliance: str) -> None:
         self._kept["started"][appliance] = int(time.time())
+        self._add_turn(appliance, self._kept["started"][appliance])
         self._kept["skipped"].pop(appliance, None)
         self._save()
         await self.async_refresh()
 
     async def async_not_started(self, appliance: str) -> None:
-        self._kept["started"].pop(appliance, None)
+        undone = self._kept["started"].pop(appliance, None)
+        turns = self._kept["turns"].get(appliance, [])
+        self._kept["turns"][appliance] = [ts for ts in turns if ts != undone]
         self._save()
         await self.async_refresh()
+
+    def _add_turn(self, appliance: str, start: int) -> None:
+        turns = {*self._kept["turns"].get(appliance, []), start}
+        self._kept["turns"][appliance] = sorted(ts for ts in turns if ts >= start - KEEP_TURNS)
+
+    def turns_of(self, appliance: str) -> list[int]:
+        """When it started, as people or its machine told."""
+        return self._kept["turns"].get(appliance, [])
+
+    @property
+    def plug_since(self) -> int:
+        """When Wattide began to switch the boiler."""
+        return self._kept["boiler"].get("since", int(time.time()))
 
     async def async_skip(self, appliance: str, skip: bool) -> None:
         """Not today, or after all."""

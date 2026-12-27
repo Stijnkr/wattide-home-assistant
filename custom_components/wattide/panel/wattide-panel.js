@@ -31,6 +31,12 @@ const TEXTS = {
     course: "Verloop", week: "Je week", weekBody: "Waar je stroom vandaan komt, in kWh per dag", ownSun: "Eigen zon", grid: "Van het net",
     alwaysOn: "Altijd aan", alwaysOnBody: "sluipverbruik, ongeveer {energy} per jaar", perDay: "Verbruik per dag", perDayBody: "gemiddeld over {days} dagen", sunUsed: "Zelf gebruikte zon", sunUsedBody: "{used} van {all} opgewekt",
     biggest: "Grootste verbruiker", biggestBody: "{share} van je verbruik", heat_pump: "Warmtepomp", boiler: "Boiler", rest: "Rest van het huis",
+    earned: "Wat het je oplevert", earnedSaved: "Wattide bespaarde je {money} sinds {day}", earnedSame: "Het moment maakte sinds {day} weinig uit", earnedLess: "Je apparaten kostten sinds {day} {money} meer dan op een willekeurig moment", earnedNone: "Nog geen beurten om mee te rekenen", earnedNoPrice: "Nog geen bedragen, want je stroomprijs is niet ingevuld",
+    earnedBody: "Vergeleken met een willekeurig moment op dezelfde dag, tussen 7 en 23 uur.", earnedMost: "Met achteraf gezien steeds het beste moment was het {money} geweest.",
+    turn: "1 beurt", turns: "{count} beurten", dayOne: "1 dag", dayMore: "{count} dagen",
+    period: "Periode", this_week: "Deze week", last_week: "Vorige week", this_month: "Deze maand", last_month: "Vorige maand", sunDirect: "Zelf gebruikte zon", sunWorth: "Bespaard door panelen", momentWorth: "Bespaard door moment", ofAll: "{share} van opwek",
+    earnedMonths: "Zelf gebruikte zon per maand, in euro's",
+    earnedUntil: "Bijgewerkt tot en met {day}.", earnedPrices: "Gerekend met je stroomprijzen van nu.", earnedOverlap: "De twee bedragen overlappen, dus tel ze niet op.", earnedRules: "Voor 2026 is ook zonder salderen gerekend, zoals vanaf 1 januari 2027. In 2026 zelf scheelde het daardoor minder.", earnedGuess: "Zonder eigen meter, dus met geschat verbruik: {names}.",
     quality: "Zo goed was de voorspelling", qualityBody: "Gemiddelde afwijking per dag, een dag vooruit",
     qualityDays: "over {days} dagen", qualityDay: "over 1 dag", of: "op {energy}",
     late: "De laatste meting is van {time}. Controleer of je meters nog werken.",
@@ -65,6 +71,12 @@ const TEXTS = {
     course: "Hour by hour", week: "Your week", weekBody: "Where your power comes from, in kWh per day", ownSun: "Own solar", grid: "From the grid",
     alwaysOn: "Always on", alwaysOnBody: "standby, about {energy} a year", perDay: "Use per day", perDayBody: "average over {days} days", sunUsed: "Own solar used", sunUsedBody: "{used} of {all} produced",
     biggest: "Biggest user", biggestBody: "{share} of your use", heat_pump: "Heat pump", boiler: "Boiler", rest: "Rest of the home",
+    earned: "What it brings you", earnedSaved: "Wattide saved you {money} since {day}", earnedSame: "The moment made little difference since {day}", earnedLess: "Since {day} your appliances cost {money} more than at any moment", earnedNone: "No turns to calculate with yet", earnedNoPrice: "No amounts yet, because your power price is not filled in",
+    earnedBody: "Compared with any moment on the same day, between 7:00 and 23:00.", earnedMost: "With the very best moment each time it would have been {money}.",
+    turn: "1 turn", turns: "{count} turns", dayOne: "1 day", dayMore: "{count} days",
+    period: "Period", this_week: "This week", last_week: "Last week", this_month: "This month", last_month: "Last month", sunDirect: "Own solar used", sunWorth: "Saved by your panels", momentWorth: "Saved by the moment", ofAll: "{share} of output",
+    earnedMonths: "Own solar used per month, in euros",
+    earnedUntil: "Up to and including {day}.", earnedPrices: "Calculated with your power prices of now.", earnedOverlap: "The two amounts overlap, so don't add them up.", earnedRules: "2026 is also calculated without net metering, as from 1 January 2027. In 2026 itself it therefore saved less.", earnedGuess: "Without a meter of its own, so with an estimated use: {names}.",
     quality: "How good the forecast was", qualityBody: "Average difference per day, a day ahead",
     qualityDays: "over {days} days", qualityDay: "over 1 day", of: "of {energy}",
     late: "The last reading is from {time}. Check whether your meters still work.",
@@ -80,6 +92,7 @@ const SETTINGS = "/config/integrations/integration/wattide";
 const SLOT = 900;
 const HOUR = 3600;
 const LATE = 2 * HOUR;
+const RELOAD = 15 * 60_000;
 /** Waiting for tomorrow is worth it when it saves this much (kWh). */
 const WORTH_WAITING = 0.2;
 /** Smaller amounts (€) are not worth reading. */
@@ -153,6 +166,15 @@ a.go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2
 .trust { display: grid; gap: 16px 32px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .trust strong { display: block; font-size: 24px; font-weight: 500; letter-spacing: -.01em; }
 .trust.big { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.say { font-size: 22px; line-height: 1.25; font-weight: 500; margin: 8px 0 4px; }
+.gap { margin-top: 20px; }
+h3 { font-size: 14px; font-weight: 500; margin: 24px 0 0; }
+.months .column { height: 110px; }
+.earned th { white-space: normal; vertical-align: bottom; }
+.earned td { vertical-align: top; }
+.earned td small { display: block; }
+.earned tr:last-child td { border-bottom: 0; }
+@media (max-width: 600px) { .earned th, .earned td { padding-left: 4px; padding-right: 4px; } .earned th:first-child, .earned td:first-child { padding-left: 0; } .earned small { white-space: normal; } }
 footer { display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; color: var(--muted); font-size: 13px; }
 details { color: var(--muted); }
 summary { cursor: pointer; padding: 8px 0; }
@@ -315,6 +337,18 @@ class WattidePanel extends HTMLElement {
       this._failed = true; // what is on the screen stays there
     }
     this._render();
+    if (!this._failed && Date.now() - (this._askedEarned ?? 0) > RELOAD) this._loadEarned();
+  }
+
+  /** Reads a year, so the page doesn't wait for it. The figures change once a day. */
+  async _loadEarned() {
+    this._askedEarned = Date.now();
+    try {
+      this._earned = await this._hass.callWS({ type: "wattide/earned" });
+      this._render();
+    } catch {
+      this._askedEarned = 0; // with the next round
+    }
   }
 
   _tell(item, started) { return this._send(item, { type: "wattide/started", appliance: item.id, started }); }
@@ -416,8 +450,9 @@ class WattidePanel extends HTMLElement {
       some && el("section", { class: "card" }, el("div", { class: "head" }, el("h2", {}, this._t("plan"))),
         el("div", { class: "plan" }, this._order(data).map((item) => this._appliance(item, data, data.appliances.indexOf(item))))),
       this._week(data),
-      this._costs(),
+      this._earnings(),
       this._quality(data),
+      this._costs(),
       this._table(data),
       el("footer", {}, el("span", {}, this._t("made", { time: this._time(data.made) })), el("span", {}, this._t("weather"))),
     ].filter(Boolean);
@@ -601,6 +636,47 @@ class WattidePanel extends HTMLElement {
         ...days.map((d, i) => ({ ...d, expected: true, start: midnight, short: this._format({ weekday: "short" }).format((midnight + (i ? 12 : -12) * HOUR) * 1000), label: this._t(i ? "tomorrow" : "today") })).filter((d) => d.complete),
       ]),
       tiles.length > 0 && el("div", { class: "trust big num" }, tiles));
+  }
+
+  /** What well chosen moments and the sun saved. Two things: the panels would have done theirs without Wattide. */
+  _earnings() {
+    const found = this._earned;
+    if (!found || found.problem) return null;
+    const { priced, saved, most, appliances, periods, months, since, until, estimated } = found;
+    if (!appliances.length && !periods.length) return null;
+    const date = (ts) => this._format({ day: "numeric", month: "long" }).format(ts * 1000);
+    const words = { money: this._money(Math.abs(saved)), day: date(since) };
+    const title = !priced ? "earnedNoPrice" : !appliances.length ? "earnedNone" : Math.abs(saved) < 0.05 ? "earnedSame" : saved > 0 ? "earnedSaved" : "earnedLess";
+    const name = (one) => (isBoiler(one) ? this._t("boiler") : one.name);
+    // A boiler heats in pieces, so its days say more.
+    const often = (one) => (isBoiler(one) ? this._t(one.days === 1 ? "dayOne" : "dayMore", { count: one.days }) : this._t(one.turns === 1 ? "turn" : "turns", { count: one.turns }));
+    const sunny = periods.some(({ sun }) => sun);
+    const timed = periods.some((one) => one.saved !== null);
+    const columns = [sunny && "sunDirect", sunny && priced && "sunWorth", timed && "momentWorth"].filter(Boolean);
+    const cell = { sunDirect: ({ sun }) => sun && [this._kwh(sun.direct), sun.solar >= 0.05 && el("small", {}, this._t("ofAll", { share: this._share(sun.direct / sun.solar) }))],
+      sunWorth: ({ sun }) => sun && this._money(sun.worth), momentWorth: (one) => one.saved !== null && this._money(one.saved) };
+    return el("section", { class: "card" },
+      el("div", { class: "head" }, el("h2", {}, this._t("earned"))),
+      el("p", { class: "say" }, this._t(title, words)),
+      appliances.length > 0 && el("p", { class: "muted" }, [this._t("earnedBody"), most - saved >= 0.05 && this._t("earnedMost", { money: this._money(most) })].filter(Boolean).join(" ")),
+      appliances.length > 0 && el("div", { class: "trust num gap" }, appliances.map((one) => el("div", {}, el("span", { class: "muted" }, name(one)), el("strong", {}, this._money(one.saved)), el("span", { class: "muted" }, often(one))))),
+      columns.length > 0 && el("div", { class: "scroll gap" }, el("table", { class: "num earned" },
+        el("thead", {}, el("tr", {}, ["period", ...columns].map((key) => el("th", { scope: "col" }, this._t(key))))),
+        el("tbody", {}, periods.map((one) => el("tr", {}, el("td", {}, this._t(one.period)), columns.map((key) => el("td", {}, cell[key](one) || "–"))))))),
+      priced && months.length > 1 && this._earnedMonths(months),
+      el("p", { class: "muted gap" }, [this._t("earnedUntil", { day: date(until - 12 * HOUR) }), priced && this._t("earnedPrices"), priced && sunny && timed && this._t("earnedOverlap"),
+        priced && found.net_metering && this._t("earnedRules"), estimated.length > 0 && this._t("earnedGuess", { names: this._names(estimated.map((one) => one.toLowerCase())) })].filter(Boolean).join(" ")));
+  }
+
+  _earnedMonths(months) {
+    const most = Math.max(...months.map(({ worth }) => worth), 1);
+    const called = (month, style) => new Intl.DateTimeFormat(this._hass.language, { month: style, timeZone: "UTC" }).format(Date.parse(`${month}-15`));
+    return [el("h3", {}, this._t("earnedMonths")), el("div", { class: "bars num months" }, months.map(({ month, worth, direct }) => {
+      const told = `${called(month, "long")}: ${this._money(worth)}, ${this._kwh(direct)}`;
+      return el("div", { class: "bar1", role: "img", title: told, "aria-label": told }, el("b", {}, this._number(worth, 0)),
+        el("div", { class: "column" }, el("i", { style: { height: `${(worth / most) * 100}%`, "--c": "var(--sun)" } })),
+        el("span", { class: "muted far" }, called(month, "short")), el("span", { class: "muted near" }, called(month, "narrow")));
+    }))];
   }
 
   _bars(days) {

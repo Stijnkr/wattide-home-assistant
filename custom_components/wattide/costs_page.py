@@ -38,6 +38,7 @@ class Costs:
         self.coordinator = coordinator
         self._store: Store[dict[str, float]] = Store(hass, 1, f"{DOMAIN}.past_prices")
         self._lock = asyncio.Lock()
+        self._market_lock = asyncio.Lock()
         self._basis: object = None
         self._retry_at = 0.0
         self._found: dict = {}
@@ -68,12 +69,8 @@ class Costs:
         )
         if not used:
             return {"problem": "no_readings"}
-        kept = await self._store.async_load() or {}
-        known = {int(ts): price for ts, price in kept.items() if int(ts) >= since}
         first = datetime.fromtimestamp(min(used), tz).date()
-        market = await self._hass.async_add_executor_job(_prices, known, first, today, tz)
-        if len(market) > len(known):
-            await self._store.async_save({str(ts): p for ts, p in market.items()})
+        market = await self.async_market(first, today, tz)
         if not market:
             return {"problem": "no_prices"}
         found = await self._hass.async_add_executor_job(
@@ -97,6 +94,17 @@ class Costs:
         ]
         return found | {"free": free, "price": self.coordinator.config_entry.data.get("price")}
 
+    async def async_market(self, first, today, tz) -> dict[int, float]:
+        """The price of the exchange per hour, from the day `first` until `today`."""
+        since = midnight(today - timedelta(days=DAYS), tz)
+        async with self._market_lock:
+            kept = await self._store.async_load() or {}
+            known = {int(ts): price for ts, price in kept.items() if int(ts) >= since}
+            market = await self._hass.async_add_executor_job(_prices, known, first, today, tz)
+            if len(market) > len(known):
+                await self._store.async_save({str(ts): p for ts, p in market.items()})
+            return market
+
 
 def _prices(known: dict[int, float], first, today, tz) -> dict[int, float]:
     """The average price per hour of the past days, asking only for days that are not known."""
@@ -109,6 +117,13 @@ def _prices(known: dict[int, float], first, today, tz) -> dict[int, float]:
         return known | market.past(missing[0], missing[-1], tz)
     finally:
         market.close()
+
+
+def costs_of(hass: HomeAssistant, coordinator: WattideCoordinator) -> Costs:
+    costs = hass.data.get(COSTS)
+    if costs is None or costs.coordinator is not coordinator:  # it was loaded again
+        costs = hass.data[COSTS] = Costs(hass, coordinator)
+    return costs
 
 
 def _entry(hass: HomeAssistant):
@@ -128,11 +143,7 @@ async def ws_costs(hass: HomeAssistant, connection, msg: dict) -> None:
     if (entry := _entry(hass)) is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Wattide is not loaded")
         return
-    coordinator = entry.runtime_data
-    costs = hass.data.get(COSTS)
-    if costs is None or costs.coordinator is not coordinator:  # it was loaded again
-        costs = hass.data[COSTS] = Costs(hass, coordinator)
-    connection.send_result(msg["id"], await costs.async_get())
+    connection.send_result(msg["id"], await costs_of(hass, entry.runtime_data).async_get())
 
 
 @websocket_api.websocket_command(
