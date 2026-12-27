@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from datetime import datetime, timedelta
 
 from homeassistant.config_entries import ConfigSubentry
@@ -125,9 +125,9 @@ class Machine:
         best = advice.best.start if advice and advice.best else None
         remote = controls and self._is_on(controls.remote)
         running = controls and self._is_on(controls.running)
-        before = starter.remote, starter.running, starter.loaded, starter.due, starter.tried
+        before = astuple(starter)
         step = starter.look(now, remote, running, best)
-        after = starter.remote, starter.running, starter.loaded, starter.due, starter.tried
+        after = astuple(starter)
         if before != after:
             coordinator.async_keep_starters()
         match step:
@@ -147,6 +147,8 @@ class Machine:
                 await coordinator.async_refresh()
             case Step.UNLOADED:
                 await coordinator.async_refresh()
+            case Step.FINISHED:
+                await async_tell(self._hass, coordinator, self._of, "finished")
 
     async def _begin(self, controls: Controls) -> None:
         """Another programme can ruin the laundry, so without the chosen one it doesn't start."""

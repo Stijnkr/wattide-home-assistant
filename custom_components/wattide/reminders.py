@@ -39,6 +39,10 @@ TEXTS = {
             "{name} is niet gestart",
             "Starten lukte een half uur lang niet. Kijk of de deur dicht is, of zet hem zelf aan.",
         ),
+        "finished": (
+            "{name} is klaar",
+            "Haal hem leeg en laat de deur open staan, dan gaat het niet ruiken.",
+        ),
     },
     "en": {
         "title": "Start {name}",
@@ -54,6 +58,7 @@ TEXTS = {
             "{name} has not started",
             "Starting failed for half an hour. Check the door, or start it yourself.",
         ),
+        "finished": ("{name} is done", "Empty it and leave the door open, so it stays fresh."),
     },
 }
 
